@@ -1,17 +1,29 @@
-# GeoModelR
+# BioContinuum
 
 <!-- badges: start -->
-[![R-CMD-check](https://github.com/avaria-llautureo/GeoModelR/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/avaria-llautureo/GeoModelR/actions/workflows/R-CMD-check.yaml)
+[![R-CMD-check](https://github.com/avaria-llautureo/BioContinuum/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/avaria-llautureo/BioContinuum/actions/workflows/R-CMD-check.yaml)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
 <!-- badges: end -->
 
+> **Formerly GeoModelR.** This package was called GeoModelR up to version
+> 0.3.2 and was renamed BioContinuum in December 2026. The code and its
+> history continue here under the new name, and the old address
+> `github.com/avaria-llautureo/GeoModelR` redirects here. Proposals and
+> publications that cite GeoModelR refer to this package. The new name reflects
+> a scope wider than the Geo model tools the package started with.
+
 ## Overview
 
-**GeoModelR** provides R tools for the **Geographical (Geo) model** in
+**BioContinuum** is an R package for continuous biogeography and evolution.
+Everything it does is built on the posterior distribution of ancestral
+locations inferred by the **Geographical (Geo) model** in
 [BayesTraits v5+](https://www.evolution.reading.ac.uk/BayesTraitsV5.0.3/BayesTraitsV5.0.3.html).
-The Geo model reconstructs the posterior distribution of ancestral geographic
-coordinates across the nodes of a phylogeny. The model works in continuous, spherical space, 
-allowing dispersal rates to vary across branches, and optionally restricting inference to land or ocean using palaemaps.
+The Geo model infers the joint posterior distribution of the location
+(longitude and latitude) of every common ancestor in a phylogeny, from a
+time-calibrated tree and the coordinates of extant and fossil species. It
+models species movement explicitly in spherical space, allows the speed of
+dispersal to vary among branches, and restricts ancestral locations with
+palaeomaps (Avaria-Llautureo et al. 2025).
 
 The current package version covers three workflows.
 
@@ -27,8 +39,7 @@ The current package version covers three workflows.
 |---|---|
 | `get_paleomaps()` | Download all palaeomaps (using rgplates::reconstruct()) for a tree's age range |
 | `fill_missing_maps()` | Re-download any ages that failed |
-| `load_raster_maps()` | Register local raster maps: a time series (e.g. palaeo-elevation and bathymetry from the Scotese PaleoDEMs), or one present-day map |
-| `fetch_etopo2022()` | Download and cache the ETOPO 2022 present-day elevation and bathymetry model |
+| `load_raster_maps()` | Register local raster maps of any gridded variable: a time series, or one present-day map |
 | `paleomap_to_csv()` | Convert palaeomaps (GPlates or raster) to binary 1/0 CSV grids; for rasters, 1 = cells inside a chosen value range |
 | `export_restriction_maps()` | Write restriction boundaries as CSVs (polygon vertices, or traced contours for rasters) |
 | `restrict_node_map()` | Restrict one node to its own map (e.g. one palaeocontinent), with a narrow time interval around the node's age |
@@ -53,7 +64,7 @@ The current package version covers three workflows.
 
 ```r
 # install.packages("remotes")
-remotes::install_github("avaria-llautureo/GeoModelR", build_vignettes = TRUE)
+remotes::install_github("avaria-llautureo/BioContinuum", build_vignettes = TRUE)
 ```
 
 Optional packages for the tree panel in `plot_node()` and HPD contours:
@@ -66,6 +77,9 @@ install.packages(c("deeptime", "patchwork", "ggdensity"))
 
 Downloading palaeomaps and `frame = "plate"` need an internet connection
 (GPlates Web Service, via [rgplates](https://CRAN.R-project.org/package=rgplates)).
+`rgplates` needs the packages `geojsonsf` and `httr2` for these downloads but
+does not install them; BioContinuum installs both. If you use `rgplates` on its
+own, run `install.packages(c("geojsonsf", "httr2"))` first.
 
 ---
 
@@ -74,13 +88,13 @@ Downloading palaeomaps and `frame = "plate"` need an internet connection
 A full walkthrough with the bundled primate data is in the vignette:
 
 ```r
-vignette("GeoModelR")
+vignette("BioContinuum")
 ```
 
 ### Clean input coordinates
 
 ```r
-library(GeoModelR)
+library(BioContinuum)
 
 phy    <- ape::read.nexus("your_tree.nex")
 single <- read.table("Single_Coord_Data.txt", sep = "\t")
@@ -109,25 +123,22 @@ write_buildmaps_file(maps)
 # Then follow the BayesTraits manual: BuildMaps / LoadMaps
 ```
 
-Restrictions can also be built from local raster maps of palaeo-elevation and
-bathymetry (or any other gridded variable). Cells inside `mask_range` become 1,
-so the restriction can be land, ocean, or a band such as the continental shelf.
-The raster files are not part of the package; download them first.
+Restrictions can also be built from local raster maps of any gridded
+variable. Cells whose value falls inside `mask_range` become 1 and all others
+0. The raster files are your own; they are not part of the package.
 
 ```r
-scotese <- load_raster_maps(dir = "scotese_nc/", age_regex = "_([0-9]+)Ma\\.nc$",
-                            values_var = "z",
-                            age0_override = fetch_etopo2022())  # real present day
+rmaps <- load_raster_maps(dir = "raster_nc/", age_regex = "_([0-9]+)Ma\\.nc$")
 
-# Check one age, then write all ages (shelf band: -200 to 0 m)
-df <- paleomap_to_csv(age = 100, maps = scotese, source = "raster",
-                      mask_range = c(-200, 0), resolution = 1)
-paleomap_to_csv(age = scotese$ages, maps = scotese, source = "raster",
-                mask_range = c(-200, 0), resolution = 1, dir = "maps_csv")
-write_buildmaps_file(scotese, max_age = 120)   # max_age: root age of the tree
+# Check one age, then write all ages (1 = values from 10 to 20)
+df <- paleomap_to_csv(age = 100, maps = rmaps, source = "raster",
+                      mask_range = c(10, 20), resolution = 1)
+paleomap_to_csv(age = rmaps$ages, maps = rmaps, source = "raster",
+                mask_range = c(10, 20), resolution = 1, dir = "maps_csv")
+write_buildmaps_file(rmaps, max_age = 120)   # max_age: root age of the tree
 
 # One present-day map for the whole tree (e.g. a very young clade)
-present <- load_raster_maps(file = fetch_etopo2022())
+present <- load_raster_maps(file = "present_map.nc")
 paleomap_to_csv(age = 0, maps = present, source = "raster",
                 mask_range = c(0, Inf), resolution = 0.5, write = TRUE)
 write_buildmaps_file(present, max_age = 1.2)
@@ -149,9 +160,9 @@ write_buildmaps_file(maps_afr, out_file = "BuildMaps_AFA.txt",
 
 ```r
 # Bundled example data
-phy <- ape::read.nexus(system.file("extdata", "Median.trees", package = "GeoModelR"))
+phy <- ape::read.nexus(system.file("extdata", "Median.trees", package = "BioContinuum"))
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"), phy = phy)
+                                      package = "BioContinuum"), phy = phy)
 
 maps <- get_paleomaps(geo)
 plot_node(geo, "Node-00008", maps = maps)                 # crown primates
@@ -166,9 +177,15 @@ bd_plate <- get_dispersal_distance(geo, phy, frame = "plate")  # plate motion re
 
 ---
 
+## User manual
+
+A user manual with worked examples for every function is in the
+[`manual/`](manual/) folder, as R Markdown source. See
+[`manual/README.md`](manual/README.md) for how to build the PDF.
+
 ## Example data
 
-`inst/extdata/` (available with `system.file("extdata", package = "GeoModelR")`)
+`inst/extdata/` (available with `system.file("extdata", package = "BioContinuum")`)
 contains a minimal example from the primate analysis in Avaria-Llautureo et
 al. (2025):
 
@@ -180,7 +197,7 @@ al. (2025):
 ## Citation
 
 ```r
-citation("GeoModelR")
+citation("BioContinuum")
 ```
 
 > Avaria-Llautureo, J., Püschel, T. A., Meade, A., Baker, J., Nicholson, S. L.,
@@ -193,7 +210,7 @@ citation("GeoModelR")
 ## Feedback
 
 Bug reports and feature requests are welcome via
-[GitHub Issues](https://github.com/avaria-llautureo/GeoModelR/issues).
+[GitHub Issues](https://github.com/avaria-llautureo/BioContinuum/issues).
 
 ## License
 

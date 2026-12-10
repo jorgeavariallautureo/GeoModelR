@@ -148,9 +148,9 @@ The frame used is stored in \code{attr(result, "frame")}.
 
 \examples{
 phy <- ape::read.nexus(system.file("extdata", "Median.trees",
-                                    package = "GeoModelR"))
+                                    package = "BioContinuum"))
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"), phy = phy)
+                                      package = "BioContinuum"), phy = phy)
 
 # Terminal branches, with a dispersal rate (km / Myr) per iteration
 terminal_bd <- get_dispersal_distance(geo, phy, type = "branch", nodes = "tips")

@@ -58,8 +58,8 @@ The supplied tree must be the same tree used in the BayesTraits analysis.
 \examples{
 # Example data shipped with the package (primates, 50 posterior samples)
 anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-                         package = "GeoModelR")
-tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+                         package = "BioContinuum")
+tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 
 geo <- read_geo_ancstates(anc_file)
 

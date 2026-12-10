@@ -6,7 +6,7 @@ bibentry(
                person(c("Thomas", "A."), "Püschel"),
                person("Andrew", "Meade"),
                person("Joanna", "Baker"),
-               person(c("Stephen", "L."), "Nicholson"),
+               person(c("Samuel", "L."), "Nicholson"),
                person("Chris", "Venditti")),
   journal  = "Proceedings of the National Academy of Sciences",
   year     = "2025",
@@ -23,14 +23,14 @@ bibentry(
 
 bibentry(
   bibtype  = "Manual",
-  header   = "To cite the GeoModelR package, please use:",
-  title    = "GeoModelR: Tools for Phylogenetic Geographic Modelling and Biogeographic Analysis",
+  header   = "To cite the BioContinuum package, please use:",
+  title    = "BioContinuum: Continuous Biogeography and Evolution on a Changing Globe",
   author   = person("Jorge", "Avaria-Llautureo"),
   year     = "2026",
   note     = paste("R package version", meta$Version),
-  url      = "https://github.com/avaria-llautureo/GeoModelR",
+  url      = "https://github.com/avaria-llautureo/BioContinuum",
   textVersion = paste0(
-    "Avaria-Llautureo, J. (2026). GeoModelR: Tools for Phylogenetic ",
-    "Geographic Modelling and Biogeographic Analysis. R package version ",
-    meta$Version, ". https://github.com/avaria-llautureo/GeoModelR")
+    "Avaria-Llautureo, J. (2026). BioContinuum: Continuous Biogeography ",
+    "and Evolution on a Changing Globe. R package version ",
+    meta$Version, ". https://github.com/avaria-llautureo/BioContinuum")
 )

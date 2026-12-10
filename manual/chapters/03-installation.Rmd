@@ -1,0 +1,84 @@
+# Installation and setup {#installation}
+
+## Requirements
+
+- R 4.1.0 or newer.
+- BayesTraits v5 or newer, installed separately, to run the Geo model
+  itself. BioContinuum does not run BayesTraits; it prepares its inputs and
+  reads its outputs.
+- An internet connection for downloading palaeomaps from the GPlates Web
+  Service (`get_paleomaps()`, the plotting functions and
+  `frame = "plate"` distances).
+- The R packages BioContinuum depends on: `r paste0("\\texttt{", gsub(" *\\(.*\\)", "", trimws(strsplit(utils::packageDescription("BioContinuum")$Imports, ",")[[1]])), "}", collapse = ", ")`.
+  They are installed automatically with BioContinuum.
+
+## Installing BioContinuum
+
+::: {.important}
+**geojsonsf and httr2.** Every download from the GPlates Web Service goes
+through the `rgplates` package, which needs `geojsonsf` and `httr2` but does
+not install them. BioContinuum lists both as dependencies, so they are
+installed together with it. If you use an older version (GeoModelR), or call
+`rgplates` on its own, install them yourself first:
+`install.packages(c("geojsonsf", "httr2"))`. Without them, `get_paleomaps()`
+reports "age N Ma failed" for every age and the plots come out without
+maps.
+:::
+
+BioContinuum is on GitHub, not CRAN. Install it with `remotes`:
+
+```{r, eval = FALSE}
+install.packages("remotes")
+remotes::install_github("avaria-llautureo/BioContinuum", build_vignettes = TRUE)
+```
+
+If you have cloned the repository, install it from the local folder
+instead:
+
+```{r, eval = FALSE}
+# From R
+install.packages("path/to/BioContinuum", repos = NULL, type = "source")
+```
+
+or, from a terminal, `R CMD INSTALL path/to/BioContinuum`.
+
+## Optional packages
+
+Some features need packages that are suggested rather than required:
+
+| Package | Needed for | Install with |
+|:--------|:-----------|:-------------|
+| `ggtree` (Bioconductor) | The tree panel in `plot_node(phy = )` | `BiocManager::install("ggtree")` |
+| `deeptime` | The geological timescale under the tree panel | `install.packages("deeptime")` |
+| `patchwork` | Combining the map and tree panels | `install.packages("patchwork")` |
+| `ggdensity` | HPD contours in `plot_node(show_density = TRUE)` | `install.packages("ggdensity")` |
+
+To install everything at once:
+
+```{r, eval = FALSE}
+install.packages(c("deeptime", "patchwork", "ggdensity"))
+if (!requireNamespace("BiocManager", quietly = TRUE))
+  install.packages("BiocManager")
+BiocManager::install("ggtree")
+```
+
+## Notes for Windows
+
+- **Long file paths.** Cloning the repository into a deeply nested folder
+  can fail with "Filename too long". Turn on long paths in Git with
+  `git config --global core.longpaths true`, and in Windows itself (the
+  `LongPathsEnabled` registry value, or the "Enable Win32 long paths" group
+  policy). A short folder such as `C:\R\BioContinuum` also avoids the problem.
+- **Binary packages.** All dependencies are available as Windows binaries
+  from CRAN, so no compilers (Rtools) are needed.
+
+## Checking the installation
+
+```{r}
+library(BioContinuum)
+packageVersion("BioContinuum")
+sapply(c("rgplates", "geojsonsf", "httr2", "ggtree", "deeptime",
+         "patchwork", "ggdensity"), requireNamespace, quietly = TRUE)
+```
+
+All values should be `TRUE`. A `FALSE` means that package is missing.

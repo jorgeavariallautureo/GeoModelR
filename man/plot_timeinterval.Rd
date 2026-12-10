@@ -19,8 +19,9 @@ plot_timeinterval(
   pt_size = 0.4,
   pt_alpha = 0.15,
   show_median = TRUE,
-  med_size = 3,
-  maps = NULL
+  med_size = 2,
+  maps = NULL,
+  projection = NULL
 )
 }
 \arguments{
@@ -56,9 +57,17 @@ NULL (default) = full world map.}
 
 \item{show_median}{Logical. Plot posterior median per node (default TRUE).}
 
-\item{med_size}{Numeric. Median symbol size (default 3).}
+\item{med_size}{Numeric. Median symbol size (default 2).}
 
 \item{maps}{A geo_paleomaps object. Avoids GWS calls.}
+
+\item{projection}{Character or NULL. Map projection. NULL (default) =
+flat longitude-latitude map. Other projections can be
+used: \code{"mollweide"} for the Mollweide equal-area
+projection, or any projection that
+\code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+(Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+\code{bbox} is still given in degrees.}
 }
 \value{
 A ggplot2 object.
@@ -70,7 +79,7 @@ Plot posterior node locations for all nodes within a time window
 \dontrun{
 # Requires an internet connection (GPlates Web Service)
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"))
+                                      package = "BioContinuum"))
 plot_timeinterval(geo, age_min = 0, age_max = 8)
 
 maps <- get_paleomaps(max_age = 8)

@@ -1,0 +1,270 @@
+# Restricting a single node to its own map {#node-maps}
+
+## Why give a node its own map?
+
+The palaeomap series restricts every node to land (or another range) as it
+was at the node's age. Sometimes you also want to test a specific
+hypothesis about one node: for example, that a clade originated on one
+particular continent. Avaria-Llautureo et al. (2025) did this for crown
+primates, running the analysis once with the crown node restricted to each
+candidate continent and comparing the results.
+
+`restrict_node_map()` sets this up. It assigns a map of your choice to one
+internal node and writes it on the same grid as the series. In this chapter
+the crown primate node is restricted to Africa, as an example of how the
+code works.
+
+## How it works
+
+BayesTraits attaches maps to nodes by age only: each map in the BuildMaps
+file covers a time interval, and a node uses the map whose interval contains
+its age. A map cannot be attached to a node directly. So `restrict_node_map()`
+gives the node map a very narrow interval around the node's age (by default
+the node age ± 0.001 Ma), and `write_buildmaps_file()` splits the series map
+that would otherwise cover that time around it (Figure \@ref(fig:split)).
+The intervals still have no gaps or overlaps, as BayesTraits requires.
+
+```{r split, echo = FALSE, fig.height = 1.9, fig.cap = "How the node map is inserted. Without a node map, mask\\_64.csv covers 63.5 to 64.5 Ma. With one, a narrow interval around the crown node's age (63.909 Ma, width exaggerated here) goes to the node map, and mask\\_64.csv covers the rest."}
+seg <- data.frame(
+  row   = c("Series only", "With node map", "With node map", "With node map"),
+  start = c(63.5, 63.5, 63.86, 63.96),
+  end   = c(64.5, 63.86, 63.96, 64.5),
+  file  = c("mask_64.csv", "mask_64.csv", "mask_AFR_64.csv", "mask_64.csv"))
+seg$row <- factor(seg$row, levels = c("With node map", "Series only"))
+seg$y   <- as.numeric(seg$row) + 0.15
+ggplot(seg) +
+  geom_rect(aes(xmin = start, xmax = end, ymin = y - 0.3, ymax = y + 0.3,
+                fill = file),
+            colour = "white", linewidth = 0.8) +
+  geom_text(data = seg[seg$file == "mask_64.csv", ],
+            aes(x = (start + end) / 2, y = y, label = file),
+            size = 3, colour = gm_col[["ink"]]) +
+  annotate("text", x = 63.91, y = 0.4, label = "mask_AFR_64.csv", size = 3,
+           colour = gm_col[["node"]], fontface = "bold") +
+  geom_vline(xintercept = 63.909, colour = gm_col[["node"]], linetype = 2,
+             linewidth = 0.4) +
+  scale_fill_manual(values = c("mask_64.csv" = "#D6E6EE",
+                               "mask_AFR_64.csv" = gm_col[["node"]]), guide = "none") +
+  scale_y_continuous(breaks = 1:2 + 0.15, labels = levels(seg$row),
+                     limits = c(0.25, 2.45), expand = c(0, 0)) +
+  scale_x_reverse(breaks = seq(63.5, 64.5, 0.25)) +
+  labs(x = "Age (Ma)", y = NULL) +
+  theme_manual(9) + theme(panel.grid = element_blank())
+```
+
+The steps are always:
+
+1. Write the palaeomap series with `paleomap_to_csv()` (done in Chapter
+   \@ref(palaeomaps)). `restrict_node_map()` reads the grid (cell size and
+   extent) from these CSVs, because BayesTraits requires all map files to
+   have exactly the same longitude and latitude points.
+2. Make the node map, as polygons or a raster.
+3. Run `restrict_node_map()`.
+4. Run `write_buildmaps_file()` with the object it returns.
+
+## Making the node map: Africa at 64 Ma
+
+The crown primate node is the most recent common ancestor of a lemur and a
+human. Its age is `r sprintf("%.3f", heights[crown_node])` Ma, so the node
+map should show Africa as it was at about 64 Ma.
+
+One way to build that map is to use `rgplates::reconstruct()`, which moves
+present-day coordinates to their past positions on their tectonic plates
+through the GPlates Web Service. The service reconstructs points (polygons
+need `rgplates`' offline mode, with a local GPlates installation), so this
+example reconstructs a grid of points covering present-day Africa, then keeps the
+64 Ma coastline polygons that contain them. The outline of present-day
+Africa comes from the `rnaturalearth` package
+(`install.packages(c("rnaturalearth", "rnaturalearthdata"))`). With
+spherical geometry switched off, `sf` prints a note for each spatial
+operation that it treats longitude and latitude as planar coordinates. That
+is expected here, and the notes are not shown.
+
+```{r africa-points, message = FALSE}
+library(sf)
+sf_use_s2(FALSE)    # planar operations on lon/lat, as for the GPlates maps
+
+africa_now <- rnaturalearth::ne_countries(continent = "Africa", scale = 110,
+                                          returnclass = "sf")
+grid  <- st_make_grid(africa_now, cellsize = 2, what = "centers")
+pts   <- st_coordinates(grid[lengths(st_intersects(grid, africa_now)) > 0])
+nrow(pts)
+```
+
+```{r africa-reconstruct, cache = TRUE}
+pts_64 <- rgplates::reconstruct(pts, age = 64, model = "PALEOMAP")
+```
+
+```{r africa-polygons, message = FALSE}
+sum(is.na(pts_64[, 1]))         # points that could not be reconstructed
+pts_64 <- st_as_sf(as.data.frame(pts_64[!is.na(pts_64[, 1]), ]),
+                   coords = 1:2, crs = 4326)
+
+coast_64  <- maps$coastlines[["64"]]          # the 64 Ma map downloaded earlier
+africa_64 <- coast_64[lengths(st_intersects(coast_64, pts_64)) > 0, ]
+nrow(africa_64)
+```
+
+```{r africa-map, fig.height = 4.6, fig.cap = "The node map. Present-day Africa, reconstructed as points to 64 Ma (black), falls on the orange 64 Ma coastline polygons, which become the node map. Arabia was still joined to Africa at that time, so it is part of the same landmass."}
+ggplot() +
+  geom_sf(data = coast_64, fill = "#E3D5B0", colour = NA) +
+  geom_sf(data = africa_64, fill = gm_col[["node"]], colour = NA) +
+  geom_sf(data = pts_64, size = 0.25, colour = gm_col[["ink"]]) +
+  coord_sf(xlim = c(-45, 75), ylim = c(-55, 45), expand = FALSE) +
+  labs(x = NULL, y = NULL) +
+  theme_manual(9) +
+  theme(panel.background = element_rect(fill = "#D6E6EE", colour = NA))
+```
+
+Any polygon or raster map works as a node map. It can be an `sf` object, as
+here, or a file: `.shp`, `.gpkg`, `.geojson`, `.json`, `.kml` or `.gml`
+for polygons, or any raster file `terra` can read. Rasters need a
+`mask_range`, as in `paleomap_to_csv()`. Maps must be in longitude and
+latitude (EPSG:4326).
+
+## Restricting the node
+
+Give `restrict_node_map()` the `maps` object, the node map, a label for the
+file name, the tree, and the node, either as tip names (their most recent
+common ancestor) or as an ape node number (`node = 903`):
+
+```{r}
+crown <- c("Homo_sapiens", "Lemur_catta")
+maps_afr <- restrict_node_map(maps, map = africa_64, label = "AFR_64",
+                              phy = phy, tips = crown, dir = "maps_csv")
+```
+
+The message shows the node it found: check that the ape node number, the
+number of descendant tips and the age are the ones you intended. The node
+map is written as `maps_csv/mask_AFR_64.csv`, with exactly the same points
+as the series files. The returned object is `maps` with a record of the node
+map added:
+
+```{r}
+maps_afr$node_maps
+```
+
+```{r node-map-grid, echo = FALSE, fig.height = 2.7, fig.cap = "The two grids that apply around 64 Ma. Left: the series map, used by every node aged 63.5 to 64.5 Ma except the crown node. Right: the node map, used only by the crown node."}
+g <- rbind(cbind(read.csv("maps_csv/mask_64.csv"), map = "mask_64.csv (series)"),
+           cbind(read.csv("maps_csv/mask_AFR_64.csv"), map = "mask_AFR_64.csv (node map)"))
+g$fill <- ifelse(g$mask == 1, ifelse(grepl("AFR", g$map), "node", "land"), "sea")
+ggplot(g, aes(Lon, Lat, fill = fill)) +
+  geom_raster() +
+  facet_wrap(~ map, ncol = 2) +
+  scale_fill_manual(values = c(sea = "#D6E6EE", land = "#C9B27C",
+                               node = gm_col[["node"]]), guide = "none") +
+  coord_fixed(expand = FALSE) +
+  theme_manual(9) +
+  theme(axis.title = element_blank(), axis.text = element_blank(),
+        panel.grid = element_blank())
+```
+
+## Writing the BuildMaps file
+
+`write_buildmaps_file()` inserts the node map and splits the 64 Ma series
+map around it. The series already reaches 75 Ma, beyond the root, so
+`max_age` is not needed here:
+
+```{r}
+write_buildmaps_file(maps_afr, bin_file = "PrimateMaps_AFR.bin",
+                     out_file = "BuildPrimateMaps_AFR.txt")
+```
+
+The lines around 64 Ma:
+
+```{r, echo = FALSE, results = "asis"}
+x <- readLines("BuildPrimateMaps_AFR.txt")
+i <- grep("AFR_64", x)
+writeLines(c("...", x[(i - 3):(i + 3)], "..."), file.path(tempdir(), "afr_excerpt.txt"))
+show_file(file.path(tempdir(), "afr_excerpt.txt"), label = "BuildPrimateMaps_AFR.txt")
+```
+
+Then, in BayesTraits, build and load this file exactly as before
+(`BuildMaps BuildPrimateMaps_AFR.txt`, `LoadMaps PrimateMaps_AFR.bin`).
+
+::: {.tip}
+After the BayesTraits run, check that the node used its map. The node block
+of the AncStates file names the restriction map of every node, and
+`read_geo_ancstates()` keeps it in the column `restriction_map` of
+`geo$nodes`, so `geo$nodes[geo$nodes$ape_node == 903, "restriction_map"]`
+should be `mask_AFR_64.csv`.
+:::
+
+## Choosing the width of the interval
+
+Every internal node whose age falls inside the interval uses the node map,
+not only the intended one. With the default `width = 0.001` (a total of
+0.002 Ma, or 2,000 years), only the crown node is inside. A wider interval
+would catch other nodes of about the same age, and `restrict_node_map()`
+warns and lists them:
+
+```{r}
+wide <- restrict_node_map(maps, map = africa_64, label = "AFR_wide",
+                          phy = phy, tips = crown, width = 0.3,
+                          dir = "maps_csv")
+```
+
+Narrow `width` to exclude them, or keep them if two close nodes should
+share the map. A map is never assigned to distant nodes; for those, use
+separate analyses.
+
+## Alternative hypotheses
+
+To compare origins, make one object per hypothesis from the same `maps`, and
+write one BuildMaps file (and binary map file) for each. Each analysis then
+loads its own binary file:
+
+```{r, eval = FALSE}
+maps_alt <- restrict_node_map(maps, map = other_map_64, label = "ALT_64",
+                              phy = phy, tips = crown)
+write_buildmaps_file(maps_alt, bin_file = "PrimateMaps_ALT.bin",
+                     out_file = "BuildPrimateMaps_ALT.txt")
+```
+
+Node maps of different nodes can be combined in one object by calling
+`restrict_node_map()` again on its result, as long as their intervals do not
+overlap; `write_buildmaps_file()` stops if they do.
+
+## All-extinct clades: the offset {#offset}
+
+BayesTraits measures node ages from the most recent tip: the youngest tip
+is age 0, whatever its real age. The BayesTraits manual says that for a
+group in which every taxon is extinct, an offset has to be applied. In
+BioContinuum this is the `offset` argument of `write_buildmaps_file()` and
+`restrict_node_map()`: the real age (Ma) of the youngest tip. You keep
+giving real ages everywhere; BioContinuum shifts the intervals into tree time.
+
+The plesiadapiforms in the example tree (the shaded clade in Figure
+\@ref(fig:primate-tree)) are an all-extinct group. Suppose they were
+analysed on their own:
+
+```{r}
+plesi <- ape::extract.clade(phy, plesi_node)
+plesi_depth <- ape::node.depth.edgelength(plesi)
+youngest <- min(tip_age[match(plesi$tip.label, phy$tip.label)])   # real age, Ma
+ape::Ntip(plesi)                          # number of tips
+round(c(youngest_tip = youngest, root = youngest + max(plesi_depth)), 3)
+```
+
+In that tree, BayesTraits would give the youngest tip age 0 and the root an
+age of about `r sprintf("%.1f", max(plesi_depth))`. With
+`offset = youngest`, the map of each real age lands at the right tree age.
+Here the maps from 48 to 71 Ma are used, with `max_age` set to the real
+root age:
+
+```{r}
+write_buildmaps_file(maps, ages = 48:71, offset = youngest,
+                     max_age = youngest + max(plesi_depth),
+                     out_file = "BuildPlesiMaps.txt",
+                     bin_file = "PlesiMaps.bin")
+```
+
+```{r, echo = FALSE, results = "asis"}
+show_file("BuildPlesiMaps.txt", n = 4, tail = 1)
+```
+
+`mask_48.csv` now starts at tree time 0 (the youngest tip, 47.9 Ma) and the
+other intervals are shifted by the same amount. Maps entirely younger than
+the youngest tip are left out. If the analysis also has node maps, give the
+same `offset` to `restrict_node_map()`; `write_buildmaps_file()` stops if
+the two differ.

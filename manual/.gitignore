@@ -1,0 +1,6 @@
+# Build products of the manual (see README.md)
+_build/
+BioContinuum_manual_files/
+BioContinuum_manual.tex
+BioContinuum_manual.log
+BioContinuum_manual.pdf

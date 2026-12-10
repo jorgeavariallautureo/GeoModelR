@@ -249,6 +249,18 @@ test_that("offset shifts the series and node maps into tree time", {
                                  dir = s$dir), "same offset")
 })
 
+test_that("'Ages included' counts only the maps written to the file", {
+  s <- series(64:70)
+  f <- tempfile(fileext = ".txt")
+  # offset 66: maps 64 and 65 are younger than the offset and not written
+  expect_message(write_buildmaps_file(s$maps, out_file = f, offset = 66),
+                 "Ages included : 5  \\(66 - 70 Ma\\)")
+  expect_length(readLines(f)[-1], 5)
+  # no offset: all 7 maps
+  expect_message(write_buildmaps_file(s$maps, out_file = f),
+                 "Ages included : 7  \\(64 - 70 Ma\\)")
+})
+
 test_that(".fmt_time() writes up to 6 decimals", {
   expect_equal(.fmt_time(c(0, 0.5, 63.9081, 63.9093, 77, 1e-6)),
                c("0.0", "0.5", "63.9081", "63.9093", "77.0", "0.000001"))

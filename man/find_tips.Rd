@@ -21,7 +21,7 @@ Find tip taxon names matching a pattern
 }
 \examples{
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"),
+                                      package = "BioContinuum"),
                           verbose = FALSE)
 find_tips(geo, "^Eulemur_")
 }

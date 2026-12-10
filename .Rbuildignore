@@ -6,3 +6,5 @@
 ^doc$
 ^Meta$
 ^LICENSE$
+^manual$
+^\.zenodo\.json$

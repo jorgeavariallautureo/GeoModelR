@@ -1,0 +1,14 @@
+{
+  "title": "BioContinuum: Continuous Biogeography and Evolution on a Changing Globe",
+  "upload_type": "software",
+  "access_right": "open",
+  "license": "GPL-3.0-or-later",
+  "creators": [
+    {
+      "name": "Avaria-Llautureo, Jorge",
+      "affiliation": "School of Biological Sciences, University of Reading, UK",
+      "orcid": "0000-0002-8610-7428"
+    }
+  ],
+  "description": "Tools for continuous biogeography and evolution on a changing globe. Everything is built on the posterior distribution of ancestral locations inferred by the Geographical (Geo) model in 'BayesTraits' v5+. The Geo model infers the joint posterior distribution of the location of every common ancestor in a phylogeny from the continuous coordinates of extant and fossil species, modelling movement on a sphere, allowing the speed of dispersal to vary among branches, and restricting locations to land or sea on palaeomaps. The package covers three workflows: (1) input data checks, removing overlapping coordinates of sister taxa that can compress branches to zero length; (2) palaeomap preparation, writing 1/0 restriction grids and 'BuildMaps' files for 'BayesTraits', either from palaeocoastlines downloaded from the 'GPlates' Web Service or from local raster time series of any gridded variable thresholded to a chosen value range; and (3) output exploration, reading 'AncStates' files, plotting posterior ancestral locations on age-matched palaeomaps, and computing posterior dispersal distances in the palaeo or plate reference frame. Described in Avaria-Llautureo et al. (2025) <doi:10.1073/pnas.2423833122>."
+}

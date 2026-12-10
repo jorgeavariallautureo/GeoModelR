@@ -143,7 +143,7 @@ no value become 0. Maps must be in geographic lon/lat coordinates
 \dontrun{
 # Requires an internet connection (GPlates Web Service)
 phy  <- ape::read.nexus(system.file("extdata", "Median.trees",
-                                    package = "GeoModelR"))
+                                    package = "BioContinuum"))
 maps <- get_paleomaps(max_age = 76)
 paleomap_to_csv(age = maps$ages, maps = maps, dir = "maps_csv")
 

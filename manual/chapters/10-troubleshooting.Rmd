@@ -1,0 +1,21 @@
+# Troubleshooting {#troubleshooting}
+
+| Problem | Cause | Fix |
+|:----------------------------------|:------------------------------|:----------------------------------|
+| A few ages fail in `get_paleomaps()` | The GPlates Web Service timed out or rate-limited some requests. | `maps <- fill_missing_maps(maps)`; repeat until `maps$failed` is empty. |
+| Plots have no maps, or reconstructions fail | No internet, or the web service is down. | Check the connection; download maps once with `get_paleomaps()` and pass them with `maps = `. |
+| `add_ape_nodes()`: "'phy' does not match 'geo'" | The tree is not the one used in BayesTraits (different tips or topology). | Use the exact tree from the analysis, including the cleaned tree from `clean_sister_geodata()`. |
+| `clean_sister_geodata()` stops with "centroids closer than 50 m" | Two sister taxa that both use their single coordinate overlap (the message calls it the centroid). This is never fixed automatically. | Correct the coordinates, or rerun with `delete = "taxon"` (or `ask = TRUE` interactively). |
+| `clean_sister_geodata()` stops about a missing centroid (single coordinate) | A tip, or a taxon in `distdata`, has no row in `singledata`. | Add the centroid row for every tip and every taxon with distribution data. |
+| Warning about maps finer than 0.5 degrees | Raster written at native resolution; the CSVs would be very large. | Set `resolution` (e.g. 1 or 0.5) in `paleomap_to_csv()`. |
+| `load_raster_maps()` stops about the CRS | The raster is not in geographic lon/lat coordinates. | Reproject with `terra::project(r, "EPSG:4326")`. Use `check_crs = FALSE` only if you are sure the coordinates are degrees. |
+| `load_raster_maps()` asks for `values_var` | The file holds more than one variable. | Name the variable, e.g. `values_var = "value"`. |
+| Some nodes have no restriction map in BayesTraits | The oldest map is younger than the root. | `write_buildmaps_file(maps, max_age = <root age>)`. |
+| `restrict_node_map()`: "No series CSVs ... found" | The series grids are not in `dir`, or were written with another `prefix`. | Run `paleomap_to_csv()` first, with the same `dir` and `prefix`. |
+| `restrict_node_map()` warns that other internal nodes fall inside the interval | Other nodes have almost the same age as the chosen node. | Narrow `width`, or keep it if those nodes should share the map. |
+| `write_buildmaps_file()`: "Node map intervals overlap" | Two node maps cover the same time. | Narrow `width` in `restrict_node_map()`, or use separate analyses. |
+| `write_buildmaps_file()`: "The node maps were made with offset = ..." | Different `offset` values in the two functions. | Use the same `offset` (the age of the youngest tip) in both. |
+| `write_buildmaps_file()`: "'max_age' ... is younger than the oldest map" | `max_age` must be at least the age of the oldest map used. | Use `ages =` to drop older maps, or raise `max_age`. |
+| `plot_node(phy = )` fails | `ggtree`, `patchwork` or `deeptime` is missing. | Install them (Section \@ref(installation)). |
+| `frame = "plate"` gives `NA` distances | Some samples could not be assigned to a plate. | Expected for a small share; see `attr(result, "reconstruction")` and use `na.rm = TRUE`. |
+| Git clone fails with "Filename too long" (Windows) | Path longer than 260 characters. | `git config --global core.longpaths true`, and enable long paths in Windows. |

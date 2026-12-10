@@ -1,5 +1,5 @@
 # =============================================================================
-# GeoModelR - Geographic input data cleaning
+# BioContinuum - Geographic input data cleaning
 #
 # clean_sister_geodata()
 #   Check and clean BayesTraits v5+ Geo model input coordinates so that

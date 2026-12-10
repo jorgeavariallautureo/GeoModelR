@@ -1,13 +1,13 @@
 test_that("pairs include cherries, triples and polytomies", {
-  pairs <- GeoModelR:::.get_sister_pairs(toy_tree(), include_triples = TRUE)
+  pairs <- BioContinuum:::.get_sister_pairs(toy_tree(), include_triples = TRUE)
   key <- vapply(pairs, function(p) paste(sort(p), collapse = "-"), "")
   expect_setequal(key, c("A-B", "D-E", "C-D", "C-E"))
 
-  pairs2 <- GeoModelR:::.get_sister_pairs(toy_tree(), include_triples = FALSE)
+  pairs2 <- BioContinuum:::.get_sister_pairs(toy_tree(), include_triples = FALSE)
   expect_length(pairs2, 2)
 
   poly <- ape::read.tree(text = "((A,B,C),D);")
-  key3 <- vapply(GeoModelR:::.get_sister_pairs(poly), function(p)
+  key3 <- vapply(BioContinuum:::.get_sister_pairs(poly), function(p)
     paste(sort(p), collapse = "-"), "")
   expect_setequal(key3, c("A-B", "A-C", "B-C"))
 })

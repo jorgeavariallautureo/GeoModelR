@@ -80,12 +80,11 @@ BayesTraits \code{BuildMaps} command. Two sources are supported:
 \code{get_paleomaps()} or downloaded on the fly, are rasterised.
 Cells inside a polygon become 1 (land), all others 0 (ocean).
 \item \code{source = "raster"}: a continuous raster from
-\code{load_raster_maps()} (palaeo-elevation and bathymetry, or any
-other gridded variable) is thresholded with \code{mask_range}.
-Cells whose value falls inside \code{mask_range} become 1, all
-others 0. Because the source is a continuous surface,
-\code{mask_range} can define land, ocean, a shoreline or shelf
-band, a depth or elevation zone, etc. \code{invert} swaps 1 and 0.
+\code{load_raster_maps()} (any gridded variable) is thresholded
+with \code{mask_range}. Cells whose value falls inside
+\code{mask_range} become 1, all others 0. Because the source is a
+continuous surface, \code{mask_range} can be any range of values,
+or several ranges combined. \code{invert} swaps 1 and 0.
 Cells with no value (\code{NA}) always become 0, because
 BayesTraits reads only 1 and 0.
 }
@@ -99,10 +98,9 @@ For a single age, returns a data frame for inspection. For several ages
 \code{resolution = 1} gives 1 x 1 degree cells: about 111 km at the
 equator, and narrower in longitude towards the poles. For raster sources
 the native resolution is used by default; a warning is given when any map
-to be written is finer than 0.5 degrees (e.g. the Scotese PaleoDEMs at
-0.1 degrees, or ETOPO 2022 at 1 arc-minute, about 233 million cells),
-because the CSVs become very large. \code{resolution} applies to every
-age, including a present-day map from \code{age0_override}.
+to be written is finer than 0.5 degrees (a global map at 1 arc-minute
+has about 233 million cells), because the CSVs become very large.
+\code{resolution} applies to every age.
 
 Setting \code{resolution} finer than a coarse source (e.g.
 \code{resolution = 0.25} for a 1 degree source) interpolates the
@@ -127,19 +125,18 @@ maps <- get_paleomaps(max_age = 74)
 paleomap_to_csv(age = maps$ages, maps = maps, dir = "maps_csv")
 
 # --- Local raster maps (files must be downloaded first) ---
-scotese <- load_raster_maps(dir = "scotese_nc/",
-                            age_regex = "_([0-9]+)Ma\\\\.nc$",
-                            values_var = "z",
-                            age0_override = fetch_etopo2022())
+rmaps <- load_raster_maps(dir = "raster_nc/",
+                          age_regex = "_([0-9]+)Ma\\\\.nc$",
+                          values_var = "value")
 
-# Check one age: land (elevation >= 0 m)
-df <- paleomap_to_csv(age = 100, maps = scotese, source = "raster",
+# Check one age: 1 for all values from 0 upwards
+df <- paleomap_to_csv(age = 100, maps = rmaps, source = "raster",
                       mask_range = c(0, Inf), resolution = 1)
 
-# All ages: shelf band (-200 to 0 m), smoother boundary
-paleomap_to_csv(age = scotese$ages, maps = scotese, source = "raster",
-                mask_range = c(-200, 0), resolution = 0.5,
-                resample_method = "cubicspline", dir = "maps_csv_shelf")
+# All ages: 1 for values from 10 to 20, smoother boundary
+paleomap_to_csv(age = rmaps$ages, maps = rmaps, source = "raster",
+                mask_range = c(10, 20), resolution = 0.5,
+                resample_method = "cubicspline", dir = "maps_csv")
 }
 }
 \seealso{

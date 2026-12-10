@@ -1,10 +1,10 @@
 # Tests for raster palaeomaps (load_raster_maps(), paleomap_to_csv() with
-# source = "raster", export_restriction_maps(), write_buildmaps_file(),
-# fetch_etopo2022()). All rasters are small synthetic GeoTIFFs written here.
+# source = "raster", export_restriction_maps(), write_buildmaps_file()).
+# All rasters are small synthetic GeoTIFFs written here.
 
-# One synthetic "elevation" raster: value = latitude * 100 + shift, so cells
-# north of the equator are positive (land) and south negative (sea).
-make_rast <- function(res = 10, shift = 0, name = "z", crs = "EPSG:4326") {
+# One synthetic raster: value = latitude * 100 + shift, so cells north of
+# the equator are positive and cells south of it negative.
+make_rast <- function(res = 10, shift = 0, name = "value", crs = "EPSG:4326") {
   r <- terra::rast(xmin = -180, xmax = 180, ymin = -90, ymax = 90,
                    resolution = res, crs = crs)
   terra::values(r) <- terra::yFromCell(r, seq_len(terra::ncell(r))) * 100 + shift
@@ -12,7 +12,7 @@ make_rast <- function(res = 10, shift = 0, name = "z", crs = "EPSG:4326") {
   r
 }
 
-# A folder with one Scotese-style file per age: Map_<age>Ma.tif
+# A folder with one file per age: Map_<age>Ma.tif
 make_series <- function(ages, res = 10) {
   d <- tempfile("series_"); dir.create(d)
   for (a in ages)
@@ -32,7 +32,7 @@ test_that("load_raster_maps() finds ages with age_regex, present to past", {
   expect_identical(m$type, "raster")
   expect_equal(m$ages, c(0, 5, 10))
   expect_equal(m$files$age, c(0, 5, 10))
-  expect_equal(m$values_var, "z")
+  expect_equal(m$values_var, "value")
   expect_equal(m$native_res, c(10, 10))
   expect_output(print(m), "local raster")
 
@@ -64,13 +64,13 @@ test_that("load_raster_maps() checks the CRS and the variable", {
 
   # Two layers: values_var is required, and selects the layer
   d2 <- tempfile(); dir.create(d2)
-  two <- c(make_rast(name = "elev"), make_rast(shift = 10000, name = "temp"))
+  two <- c(make_rast(name = "a"), make_rast(shift = 10000, name = "b"))
   terra::writeRaster(two, file.path(d2, "Map_0Ma.tif"))
   expect_error(load_series(d2), "values_var")
-  m <- load_series(d2, values_var = "temp")
-  expect_equal(m$files$values_var, "temp")
+  m <- load_series(d2, values_var = "b")
+  expect_equal(m$files$values_var, "b")
   df <- paleomap_to_csv(0, maps = m, source = "raster", mask_range = c(0, Inf))
-  expect_true(all(df$mask == 1L))          # temp layer is positive everywhere
+  expect_true(all(df$mask == 1L))          # layer b is positive everywhere
   expect_error(load_series(d2, values_var = "nope"), "nope")
 })
 
@@ -96,7 +96,7 @@ test_that("mask_range bounds are inclusive and several ranges combine", {
   expect_error(paleomap_to_csv(0, maps = m, source = "raster",
                                mask_range = c(5, 1)), "min <= max")
   expect_error(paleomap_to_csv(0, maps = m, source = "raster",
-                               mask_range = "land"), "numeric")
+                               mask_range = "high"), "numeric")
   expect_error(paleomap_to_csv(0, maps = m, mask_range = c(0, 1)),
                "load_raster_maps")
   expect_error(paleomap_to_csv(0, source = "raster", mask_range = c(0, 1)),
@@ -106,7 +106,7 @@ test_that("mask_range bounds are inclusive and several ranges combine", {
 test_that("cells with no value (NA) always become 0", {
   d <- tempfile(); dir.create(d)
   r <- make_rast()
-  r[terra::cellFromXY(r, cbind(5, 45))] <- NA      # a land cell with no value
+  r[terra::cellFromXY(r, cbind(5, 45))] <- NA      # a cell inside the range, with no value
   terra::writeRaster(r, file.path(d, "Map_0Ma.tif"))
   m <- load_series(d)
   for (inv in c(FALSE, TRUE)) {
@@ -140,38 +140,17 @@ test_that("resolution resamples every age, with either method", {
   expect_equal(nrow(utils::read.csv(file.path(o, "mask_5.csv"))), 72 * 36)
 })
 
-test_that("age0_override replaces or adds the 0 Ma map", {
-  d  <- make_series(c(0, 5))
-  ov <- tempfile(fileext = ".tif")
-  terra::writeRaster(make_rast(shift = 100000), ov)   # positive everywhere
+test_that("the size warning checks each map", {
+  # 5 Ma map coarse, 0 Ma map fine
+  d <- tempfile("series_"); dir.create(d)
+  terra::writeRaster(make_rast(res = 10),   file.path(d, "Map_5Ma.tif"))
+  terra::writeRaster(make_rast(res = 0.25), file.path(d, "Map_0Ma.tif"))
+  m <- load_series(d)
 
-  m <- suppressMessages(load_series(d, age0_override = ov))
-  expect_equal(m$ages, c(0, 5))
-  expect_equal(m$files$path[m$files$age == 0], ov)
-  df0 <- paleomap_to_csv(0, maps = m, source = "raster", mask_range = c(0, Inf))
-  expect_true(all(df0$mask == 1L))
-  df5 <- paleomap_to_csv(5, maps = m, source = "raster", mask_range = c(0, Inf))
-  expect_false(all(df5$mask == 1L))
-
-  # series without a 0 Ma file: override is added as 0 Ma
-  m2 <- load_series(make_series(c(5, 10)),
-                    age0_override = list(path = ov, values_var = "z"))
-  expect_equal(m2$ages, c(0, 5, 10))
-  expect_equal(m2$files$path[1], ov)
-
-  expect_error(load_series(d, age0_override = tempfile()), "existing file")
-})
-
-test_that("the size warning checks each map, including age0_override", {
-  d  <- make_series(c(0, 5), res = 10)
-  ov <- tempfile(fileext = ".tif")
-  terra::writeRaster(make_rast(res = 0.25), ov)
-  m  <- load_series(d, age0_override = ov)
-
-  # coarse palaeo series alone: no warning
+  # coarse map alone: no warning
   expect_no_warning(paleomap_to_csv(5, maps = m, source = "raster",
                                     mask_range = c(0, Inf)))
-  # fine present-day layer at native resolution: warning names 0 Ma
+  # fine map at native resolution: warning names 0 Ma
   expect_warning(paleomap_to_csv(c(0, 5), maps = m, source = "raster",
                                  mask_range = c(0, Inf), dir = tempfile(),
                                  verbose = FALSE),
@@ -194,7 +173,6 @@ test_that("load_raster_maps(file = ) registers one present-day map", {
   expect_error(load_raster_maps(file = f, dir = tempdir(), age_regex = "x"),
                "not both")
   expect_error(load_raster_maps(file = f, ages = 0), "ages")
-  expect_error(load_raster_maps(file = f, age0_override = f), "age0_override")
   expect_error(load_raster_maps(file = tempfile()), "not found")
 })
 
@@ -266,15 +244,4 @@ test_that("raster maps are refused where GPlates maps are needed", {
   m <- load_series(make_series(0))
   expect_error(fill_missing_maps(m), "load_raster_maps")
   expect_error(.get_palaeomap(0, maps = m), "get_paleomaps")
-})
-
-test_that("fetch_etopo2022() uses the cache and the package's own name", {
-  dest <- eval(formals(fetch_etopo2022)$dest, environment(fetch_etopo2022))
-  expect_match(dest, utils::packageName(environment(fetch_etopo2022)),
-               fixed = TRUE)
-
-  f <- tempfile(fileext = ".nc")
-  writeLines("cached", f)
-  expect_message(out <- fetch_etopo2022(dest = f), "cached")
-  expect_identical(out, f)
 })

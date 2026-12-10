@@ -14,7 +14,6 @@ load_raster_maps(
   ages = NULL,
   label = NULL,
   check_crs = TRUE,
-  age0_override = NULL,
   verbose = TRUE
 )
 }
@@ -25,10 +24,10 @@ Use with \code{age_regex}. Leave \code{NULL} when using
 
 \item{age_regex}{Perl-compatible regular expression with one capture group
 around the numeric age in the file name. Examples:
-\code{"_([0-9]+)Ma\\\\.nc$"} for Scotese-style names such
-as \code{"Map07_PALEOMAP_6min_Early_Miocene_20Ma.nc"}, and
+\code{"_([0-9]+)Ma\\\\.nc$"} for names that end with the
+age, such as \code{"map_20Ma.nc"}, and
 \code{"^([0-9]+)_"} for names that start with the age,
-such as \code{"100_elevation.tif"}.}
+such as \code{"100_map.tif"}.}
 
 \item{file}{Path to one raster file to register as the present-day
 (0 Ma) map. Use instead of \code{dir} and
@@ -44,7 +43,7 @@ Use e.g. \code{"\\\\.tif$"} for GeoTIFF files, or
 
 \item{values_var}{Character or \code{NULL}. Name of the variable (NetCDF
 sub-dataset or layer) that holds the values, e.g.
-\code{"z"} (Scotese PaleoDEMs). Required when a file contains more than one
+\code{"value"}. Required when a file contains more than one
 variable. If \code{NULL} and a file has exactly one
 layer, that layer is used.}
 
@@ -53,25 +52,12 @@ from \code{dir} (e.g. a time span). \code{NULL} (default)
 registers every age found.}
 
 \item{label}{Character or \code{NULL}. Short name for this map source
-(e.g. \code{"Scotese PaleoDEM"}), used only when printing.}
+(e.g. \code{"My maps"}), used only when printing.}
 
 \item{check_crs}{Logical. Stop if a raster is not in geographic lon/lat
 coordinates (default \code{TRUE}). Set \code{FALSE} only
 if you are certain the coordinates are lon/lat degrees
 despite a missing or unrecognised CRS.}
-
-\item{age0_override}{Character path, \code{list(path = , values_var = )},
-or \code{NULL} (default). Only with \code{dir}.
-Palaeo-elevation models are reconstructions even at
-0 Ma; an observational DEM such as ETOPO 2022 (see
-\code{fetch_etopo2022()}) is the real present day. When
-supplied, this raster replaces the series' own 0 Ma map
-(or is added as 0 Ma if the series has none). It must use
-the same sign convention as the series (positive = above
-present sea level), because the same \code{mask_range}
-is applied to it. It is usually much finer than the
-palaeo series, so always set \code{resolution} in
-\code{paleomap_to_csv()} when using it.}
 
 \item{verbose}{Logical. Print a summary (default \code{TRUE}).}
 }
@@ -84,9 +70,7 @@ Registers local raster files as a \code{geo_paleomaps} object, for use with
 \code{write_buildmaps_file()}. Unlike \code{get_paleomaps()}, which
 downloads coastline polygons from the GPlates Web Service, this function
 works with any continuous gridded variable in any format \code{terra} can
-read (NetCDF, GeoTIFF, etc.): palaeo-elevation and bathymetry (for example
-the Scotese PaleoDEMs), palaeotemperature, or any
-other raster that you want to turn into a 1/0 restriction with
+read (NetCDF, GeoTIFF, etc.), which you turn into a 1/0 restriction with
 \code{mask_range} in \code{paleomap_to_csv()}.
 }
 \details{
@@ -97,8 +81,7 @@ per age in a folder. Each file's age is read from its file name
 with \code{age_regex}, so no naming convention is assumed. Files are
 always ordered from the present to the past.
 \item \strong{One present-day map} (\code{file}): a single raster
-registered as the 0 Ma map, for example ETOPO 2022 from
-\code{fetch_etopo2022()}. Use this for a time-invariant restriction,
+registered as the 0 Ma map. Use this for a time-invariant restriction,
 e.g. a young clade or a within-species tree that evolved on a
 practically unchanged Earth. Give \code{write_buildmaps_file()} a
 \code{max_age} so that this one map covers every node.
@@ -113,25 +96,19 @@ recorded (\code{$files}), and each file is read when it is needed.
 \dontrun{
 # The raster files are not part of the package: download them first.
 
-# Scotese PaleoDEMs, one file every 5 Ma, only 0-100 Ma
-scotese <- load_raster_maps(dir = "scotese_nc/",
-                            age_regex = "_([0-9]+)Ma\\\\.nc$",
-                            values_var = "z", ages = seq(0, 100, 5),
-                            label = "Scotese PaleoDEM")
-
-# The same, with the real present-day DEM (ETOPO 2022) replacing the
-# series' own 0 Ma map
-etopo    <- fetch_etopo2022()
-scotese2 <- load_raster_maps(dir = "scotese_nc/",
-                             age_regex = "_([0-9]+)Ma\\\\.nc$",
-                             values_var = "z", age0_override = etopo)
-scotese2$files     # check the age-0 row
+# A time series, one file every 5 Ma (names such as map_20Ma.nc),
+# only 0-100 Ma
+rmaps <- load_raster_maps(dir = "raster_nc/",
+                          age_regex = "_([0-9]+)Ma\\\\.nc$",
+                          values_var = "value", ages = seq(0, 100, 5),
+                          label = "My maps")
+rmaps$files
 
 # One present-day map only (time-invariant restriction)
-present <- load_raster_maps(file = etopo, label = "ETOPO 2022")
+present <- load_raster_maps(file = "present_map.nc")
 }
 }
 \seealso{
-\code{\link{paleomap_to_csv}()}, \code{\link{fetch_etopo2022}()},
+\code{\link{paleomap_to_csv}()},
 \code{\link{write_buildmaps_file}()}
 }

@@ -35,15 +35,15 @@ plotting function via the \code{maps} argument to avoid repeated GWS calls.
 For a single present-day map (for example a time-invariant restriction for
 a young clade), use \code{ages = 0}.
 
-For palaeomaps from local raster files (palaeo-elevation and bathymetry
-such as the Scotese PaleoDEMs, or any other gridded variable), use \code{load_raster_maps()} instead.
+For palaeomaps from local raster files of any gridded variable, use
+\code{load_raster_maps()} instead.
 }
 \examples{
 \dontrun{
 # Requires an internet connection (GPlates Web Service)
-tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-                         package = "GeoModelR")
+                         package = "BioContinuum")
 
 # From a tree (no BayesTraits output needed for data preparation)
 phy  <- ape::read.nexus(tree_file)

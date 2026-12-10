@@ -8,7 +8,6 @@ export(add_ape_nodes)
 export(clean_sister_geodata)
 export(clear_map_cache)
 export(export_restriction_maps)
-export(fetch_etopo2022)
 export(fill_missing_maps)
 export(find_tips)
 export(get_dispersal_distance)
@@ -24,7 +23,9 @@ export(read_geo_ancstates)
 export(restrict_node_map)
 export(sf_to_csv)
 export(write_buildmaps_file)
+importFrom(geojsonsf,geojson_sf)
 importFrom(ggplot2,.data)
+importFrom(httr2,request)
 importFrom(stats,
   median,
   runif,

@@ -1,0 +1,212 @@
+# Workflow 1: cleaning input coordinates {#cleaning}
+
+## Why clean the coordinates?
+
+Avaria-Llautureo et al. (2025) found that the variable-rates Geo model can
+compress the branches between two sister taxa to zero length when their
+input coordinates are less than about 50 m apart. Overlapping coordinates
+are common, for example when two closely related species were recorded at
+the same site, or share points in their distribution data. They are
+especially common for fossils, which usually come from the same site, so
+that many specimens or species share a single coordinate.
+
+`clean_sister_geodata()` finds sister taxa whose coordinates overlap and
+removes the overlapping distribution points before the data go to
+BayesTraits.
+
+## The BayesTraits input files
+
+The Geo model takes location data in one or two tab-separated files, which
+you read into R with `read.table()`:
+
+| File | Columns | Example row |
+|:-----|:--------|:------------|
+| Single coordinates (`singledata`) | `V1` taxon, `V2` longitude, `V3` latitude. One row per tip, with one coordinate (see below). | `Homo_sapiens  35.2  -1.4` |
+| Distribution data (`distdata`, optional) | `V1` taxon, `V2` a keyword such as `Linked`, `V3` comma-separated longitudes, `V4` comma-separated latitudes. | `Homo_sapiens  Linked  35.2,36.1  -1.4,-2.0` |
+
+```{r, eval = FALSE}
+single <- read.table("Single_Coord_Data.txt", sep = "\t")
+dist   <- read.table("Distribution_Data.txt", sep = "\t")
+```
+
+## Effective coordinates
+
+The single-coordinates file holds one coordinate per tip. What that
+coordinate is depends on the data: the only occurrence known for the tip
+(common for fossils), the centroid of a sample of occurrence points, or any
+other value taken from such a sample, such as the median, the mean, a
+randomly chosen point, or the minimum or maximum. BioContinuum makes no
+assumption about which; it calls it the tip's *single coordinate*.
+
+For a taxon with two or more distribution points, BayesTraits uses only
+those points and ignores its single coordinate (the row must still be
+present). A taxon with fewer than two distribution points uses its single
+coordinate. `clean_sister_geodata()` always compares these *effective*
+coordinates.
+
+::: {.note}
+In the output, messages and error class of `clean_sister_geodata()`, the
+single coordinate is still called the "centroid" (for example
+`$fallback_to_centroid` and `geo_centroid_conflict`). There, "centroid" means
+whatever single coordinate the file holds for the tip.
+:::
+
+It checks three things first, and stops if a rule is broken:
+
+1. Taxa in either file that are not in the tree are dropped and reported in
+   `$not_in_tree`.
+2. Every tip in the tree must have a row in `singledata`.
+3. Every taxon in `distdata` must also have a row in `singledata`.
+
+## A worked example
+
+This small made-up example contains every case. A and B are sisters whose
+single coordinates are about 20 m apart; D and E are sisters that share one distribution
+point.
+
+```{r}
+toy <- ape::read.tree(text = "((A:1,B:1):1,(C:1,(D:1,E:1):1):1);")
+
+single <- data.frame(V1 = c("A", "B", "C", "D", "E"),
+                     V2 = c(-70, -70.0002, -60, 10, 10.2), # A, B ~20 m apart
+                     V3 = c(-30, -30, -20, 45, 45.2))
+
+dist <- data.frame(V1 = c("D", "E"), V2 = "Linked",
+                   V3 = c("10,10.5,11", "10.00001,12"),   # one shared point
+                   V4 = c("45,45.5,46", "45,47"))
+single
+dist
+```
+
+When two sisters both rely on their single coordinate and those coordinates
+overlap, the function does not guess which to change. It stops and lists
+the pairs:
+
+```{r, error = TRUE}
+clean_sister_geodata(toy, single, dist)
+```
+
+You decide which taxon to remove (or correct its coordinates) and run the
+function again with `delete`. The taxon is removed from both data sets and
+from the tree:
+
+```{r}
+res <- clean_sister_geodata(toy, single, dist, delete = "B")
+```
+
+The shared point was deleted from D, the taxon with more distribution
+points, and every deletion is logged. B is gone from the tree, and no taxon
+fell back to its single coordinate:
+
+```{r}
+res$deletion_log
+res$clean_distdata
+res$clean_tree$tip.label
+res$fallback_to_centroid
+```
+
+```{r toy-points, echo = FALSE, fig.height = 2.9, fig.cap = "Distribution points of the sister taxa D and E before cleaning. The two points closer than 50 m (circled) overlap; the one belonging to D, the taxon with more points, was deleted."}
+pts <- rbind(
+  data.frame(taxon = "D", lon = c(10, 10.5, 11), lat = c(45, 45.5, 46)),
+  data.frame(taxon = "E", lon = c(10.00001, 12), lat = c(45, 47)))
+ggplot(pts, aes(lon, lat, colour = taxon, shape = taxon)) +
+  annotate("point", x = 10, y = 45, size = 9, shape = 21, colour = gm_col[["node"]],
+           stroke = 0.8) +
+  geom_point(size = 2.6, position = position_nudge(x = ifelse(pts$taxon == "E", 0.05, 0))) +
+  scale_colour_manual(values = c(D = gm_col[["accent"]], E = gm_col[["ink"]])) +
+  coord_fixed(xlim = c(9.6, 12.4), ylim = c(44.6, 47.4)) +
+  labs(x = "Longitude", y = "Latitude", colour = "Taxon", shape = "Taxon") +
+  theme_manual() + theme(legend.position = "right")
+```
+
+## How overlaps are resolved
+
+| Situation | What happens |
+|:----------|:-------------|
+| Both taxa use distribution points | The overlapping points are deleted from the taxon with more points; the other is unchanged. With equal numbers the taxon is chosen at random; set `seed` for reproducible results. |
+| One uses distribution points, the other its single coordinate | The distribution points that overlap the single coordinate are deleted. |
+| Both use their single coordinate | Nothing is changed. The function stops and lists the pairs. Fix the coordinates, keep both tips by giving one of them new coordinates (see below), or name the taxa to remove in `delete` and run again. With `ask = TRUE` (interactive sessions only) a menu asks which taxon of each pair to remove. |
+
+**Keeping a tip instead of deleting it.** When two sister tips both rely on
+their single coordinate and those coordinates overlap, deleting one of them
+is not the only option. I kept such tips in the primate study
+(Avaria-Llautureo et al. 2025, Supplementary Information). For ten fossils
+whose coordinates were identical to, or within 50 m of, a sister's, I drew a
+circle with a radius of
+0.5 km centred on the fossil's palaeogeographic coordinate and generated 50
+random coordinates inside it. Those coordinates became the tip's
+distribution data, so BayesTraits samples among them instead of using one
+overlapping point, and the tip stays in the tree.
+
+The choices in this approach are biological, and they are yours to make:
+
+- **The radius.** It can be set from what is known about the species, for
+  example its home range, so that the new coordinates cover an area the
+  species could plausibly have used.
+- **Which tip gets the circle.** For example, the tip you would otherwise
+  delete, or the tip with more biological information to set the radius.
+- **How many coordinates to generate.** For example, 50, as I used in the
+  primate study.
+
+Because the circle is centred on the shared coordinate, a few of the random
+coordinates can still fall within 50 m of the sister's coordinate. Run
+`clean_sister_geodata()` again on the new data: one tip now uses
+distribution points and the other its single coordinate, so the function
+deletes those few points automatically.
+
+If deletions leave a taxon with fewer than two points, it falls back to its
+single coordinate and is listed in `$fallback_to_centroid`. A fallback can create a
+new overlap, so all pairs are compared again until nothing changes or
+`max_iter` passes have run.
+
+**Which pairs are compared.** Every pair of tips that share a parent node
+(cherries, and all tip pairs within a polytomy). With
+`include_triples = TRUE` (the default), a tip that is sister to a two-tip
+clade is also compared with each tip of that clade.
+
+## Handling conflicts in code
+
+The conflict error has class `geo_centroid_conflict` and carries a
+`conflicts` data frame, so scripts can catch it and decide what to do:
+
+```{r}
+out <- tryCatch(
+  clean_sister_geodata(toy, single, dist, verbose = FALSE),
+  geo_centroid_conflict = function(e) e$conflicts
+)
+out
+```
+
+## Changing the overlap distance
+
+`distance_threshold` sets the great-circle distance, in kilometres, below
+which two points count as overlapping. The default is 0.05 km (50 m). With a
+10 m threshold, A and B (19 m apart) no longer conflict, so no taxon has to
+be removed:
+
+```{r}
+res_10m <- clean_sister_geodata(toy, single, dist, distance_threshold = 0.01,
+                                verbose = FALSE)
+res_10m$deleted_taxa
+nrow(res_10m$deletion_log)
+```
+
+## Saving the cleaned files
+
+Write the cleaned data and tree in the formats BayesTraits reads, and use
+all three in the analysis. The cleaned tree matters: it no longer contains
+the deleted taxa.
+
+```{r}
+write.table(res$clean_singledata, "Single_Coord_Data_clean.txt", sep = "\t",
+            row.names = FALSE, col.names = FALSE, quote = FALSE)
+write.table(res$clean_distdata, "Distribution_Data_clean.txt", sep = "\t",
+            row.names = FALSE, col.names = FALSE, quote = FALSE)
+ape::write.nexus(res$clean_tree, file = "tree_clean.nex")
+cat(readLines("Distribution_Data_clean.txt"), sep = "\n")
+```
+
+::: {.tip}
+Always review `$fallback_to_centroid`. Those taxa will be placed at their
+single coordinate by BayesTraits, which may not be what you intended.
+:::

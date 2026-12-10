@@ -17,7 +17,7 @@ List all unique node ages (rounded to integer Ma)
 }
 \examples{
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"),
+                                      package = "BioContinuum"),
                           verbose = FALSE)
 get_node_ages(geo)
 }

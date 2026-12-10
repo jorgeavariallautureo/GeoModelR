@@ -46,8 +46,8 @@
 #' @examples
 #' # Example data shipped with the package (primates, 50 posterior samples)
 #' anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-#'                          package = "GeoModelR")
-#' tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+#'                          package = "BioContinuum")
+#' tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 #'
 #' geo <- read_geo_ancstates(anc_file)
 #'
@@ -182,8 +182,8 @@ read_geo_ancstates <- function(file, phy = NULL, verbose = TRUE) {
 #'
 #' @examples
 #' anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-#'                          package = "GeoModelR")
-#' tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+#'                          package = "BioContinuum")
+#' tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 #' phy <- ape::read.nexus(tree_file)
 #'
 #' # Option 1 - at parse time

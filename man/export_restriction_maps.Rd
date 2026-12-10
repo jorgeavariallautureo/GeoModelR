@@ -41,8 +41,7 @@ source of \code{maps}:
 \item GPlates maps (\code{get_paleomaps()}): the coastline polygon
 vertex coordinates.
 \item Raster maps (\code{load_raster_maps()}): the \code{mask_range}
-boundary traced as a contour line (e.g. the shoreline, or the
-edge of an elevation or depth band), at the raster's native
+boundary traced as a contour line, at the raster's native
 resolution, and its vertex coordinates.
 }
 }
@@ -56,15 +55,15 @@ which may be useful for custom processing or visualisation.
 \dontrun{
 # Requires an internet connection (GPlates Web Service)
 geo  <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                       package = "GeoModelR"))
+                                       package = "BioContinuum"))
 maps <- get_paleomaps(geo)
 export_restriction_maps(maps, dir = tempdir())
 export_restriction_maps(maps, dir = tempdir(), ages = get_node_ages(geo))
 
-# Raster maps: traced shoreline (raster files must be downloaded first)
-scotese <- load_raster_maps(dir = "scotese_nc/",
-                            age_regex = "_([0-9]+)Ma\\\\.nc$",
-                            values_var = "z")
-export_restriction_maps(scotese, dir = tempdir(), mask_range = c(0, Inf))
+# Raster maps: traced edge of the mask_range (your own raster files)
+rmaps <- load_raster_maps(dir = "raster_nc/",
+                          age_regex = "_([0-9]+)Ma\\\\.nc$",
+                          values_var = "value")
+export_restriction_maps(rmaps, dir = tempdir(), mask_range = c(0, Inf))
 }
 }

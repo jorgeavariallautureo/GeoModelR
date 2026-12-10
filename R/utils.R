@@ -1,5 +1,5 @@
 # =============================================================================
-# GeoModelR - Internal helpers
+# BioContinuum - Internal helpers
 # These functions are used internally by prepare_maps.R and visualise.R.
 # They are not exported to the user.
 # =============================================================================
@@ -105,7 +105,9 @@
                              xlim = c(-180, 180), ylim = c(-90, 90),
                              land_col   = "#d2c8a0",
                              ocean_fill = "#b8d4e8",
-                             maps       = NULL) {
+                             maps       = NULL,
+                             projection = NULL,
+                             zoom       = FALSE) {
   if (!requireNamespace("ggplot2", quietly = TRUE))
     stop("Package 'ggplot2' is required.")
   if (!requireNamespace("sf", quietly = TRUE))
@@ -128,6 +130,57 @@
     coast_raw
   })
 
+  if (!is.null(projection)) {
+    crs <- .resolve_projection(projection)
+    # Ocean: the outline of the whole globe in the chosen projection
+    globe <- sf::st_sfc(sf::st_polygon(list(cbind(
+      c(seq(-180, 180, 1), rep(180, 181), seq(180, -180, -1), rep(-180, 181)),
+      c(rep(-90, 361), seq(-90, 90, 1), rep(90, 361), seq(90, -90, -1))))),
+      crs = 4326)
+    globe <- sf::st_transform(globe, crs)
+    base_theme <- list(
+      ggplot2::theme_bw(base_size = 11),
+      ggplot2::theme(
+        panel.background = ggplot2::element_blank(),
+        panel.border     = ggplot2::element_blank(),
+        panel.grid       = ggplot2::element_blank(),
+        axis.text        = ggplot2::element_text(size = 8),
+        axis.ticks       = ggplot2::element_line(colour = "grey40")
+      )
+    )
+    if (zoom) {
+      # Zoomed: bbox (in degrees) sets the limits; degree labels on the axes
+      return(c(list(
+        ggplot2::geom_sf(data = globe, fill = ocean_fill, colour = NA),
+        ggplot2::geom_sf(data = coast_sf, fill = land_col, colour = land_col,
+                         linewidth = 0.2),
+        ggplot2::coord_sf(crs = crs, default_crs = sf::st_crs(4326),
+                          xlim = xlim, ylim = ylim, expand = FALSE,
+                          datum = sf::st_crs(4326))),
+        base_theme,
+        list(ggplot2::theme(panel.border = ggplot2::element_rect(
+               colour = "grey40", fill = NA)))))
+    }
+    # Whole globe: light graticule every 30 degrees instead of axis labels,
+    # because the meridians meet at the poles and their labels would overlap
+    grat <- sf::st_graticule(lon = seq(-180, 180, 30), lat = seq(-60, 60, 30),
+                             crs = sf::st_crs(4326), ndiscr = 200)
+    return(c(list(
+      ggplot2::geom_sf(data = globe, fill = ocean_fill, colour = NA),
+      ggplot2::geom_sf(data = grat, colour = "white", linewidth = 0.2,
+                       alpha = 0.7),
+      ggplot2::geom_sf(data = coast_sf, fill = land_col, colour = land_col,
+                       linewidth = 0.2),
+      ggplot2::geom_sf(data = globe, fill = NA, colour = "grey40",
+                       linewidth = 0.3),
+      ggplot2::coord_sf(crs = crs, default_crs = sf::st_crs(4326),
+                        expand = FALSE, datum = NULL)),
+      base_theme,
+      list(ggplot2::theme(axis.text  = ggplot2::element_blank(),
+                          axis.ticks = ggplot2::element_blank(),
+                          axis.title = ggplot2::element_blank()))))
+  }
+
   list(
     ggplot2::geom_sf(data = coast_sf, fill = land_col, colour = land_col,
                      linewidth = 0.2),
@@ -142,6 +195,21 @@
       axis.ticks       = ggplot2::element_line(colour = "grey40")
     )
   )
+}
+
+# Turn the 'projection' argument of the plot functions into a CRS.
+# "mollweide" is a shortcut; anything sf::st_crs() accepts also works.
+.resolve_projection <- function(projection) {
+  if (!is.character(projection) || length(projection) != 1 || is.na(projection))
+    stop("'projection' must be NULL, \"mollweide\", or one projection ",
+         "that sf::st_crs() accepts, e.g. \"+proj=robin\".")
+  if (tolower(projection) == "mollweide") projection <- "+proj=moll"
+  crs <- tryCatch(sf::st_crs(projection), error = function(e) NA)
+  if (is.na(crs))
+    stop("'projection' not recognised: \"", projection, "\". Use ",
+         "\"mollweide\", or a projection that sf::st_crs() accepts, e.g. ",
+         "\"+proj=robin\" (Robinson) or \"ESRI:54030\".")
+  crs
 }
 
 # Infer a short clade label from a set of tip names (genus-level prefix)
@@ -274,7 +342,7 @@
 #' @return Sorted integer-valued numeric vector of node ages (Ma).
 #' @examples
 #' geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-#'                                       package = "GeoModelR"),
+#'                                       package = "BioContinuum"),
 #'                           verbose = FALSE)
 #' get_node_ages(geo)
 #' @export
@@ -287,7 +355,7 @@ get_node_ages <- function(geo) sort(unique(round(geo$nodes$height)))
 #' @return Character vector of matching tip names.
 #' @examples
 #' geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-#'                                       package = "GeoModelR"),
+#'                                       package = "BioContinuum"),
 #'                           verbose = FALSE)
 #' find_tips(geo, "^Eulemur_")
 #' @export

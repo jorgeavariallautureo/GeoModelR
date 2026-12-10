@@ -1,0 +1,35 @@
+# Function reference {#reference}
+
+This chapter is generated from the package's own help pages when the manual
+is built, so the arguments and defaults match BioContinuum `r gm_version`.
+Functions are grouped by workflow. The help page of any function also opens
+in R with `?function_name`.
+
+```{r, include = FALSE}
+ref_groups <- list(
+  "Input data" = "clean_sister_geodata",
+  "Palaeomap preparation" = c("get_paleomaps", "fill_missing_maps",
+    "load_raster_maps", "paleomap_to_csv",
+    "restrict_node_map", "export_restriction_maps", "write_buildmaps_file",
+    "sf_to_csv"),
+  "Reading output" = c("read_geo_ancstates", "add_ape_nodes", "find_tips",
+                       "get_node_ages"),
+  "Plotting" = c("plot_node", "plot_timeinterval", "plot_clade"),
+  "Dispersal distances" = "get_dispersal_distance",
+  "Map cache" = c("list_cached_maps", "clear_map_cache"))
+
+# Stop the build if an exported function is missing from the reference
+exported <- getNamespaceExports("BioContinuum")
+exported <- exported[!grepl("^print\\.|^summary\\.", exported)]
+missing  <- setdiff(exported, unlist(ref_groups))
+if (length(missing) > 0)
+  stop("Not in the function reference: ", paste(missing, collapse = ", "))
+```
+
+```{r, echo = FALSE, results = "asis"}
+for (g in names(ref_groups)) {
+  # keep each section heading together with its first entry
+  cat("\n\n\\needspace{16\\baselineskip}\n\n## ", g, "\n\n", sep = "")
+  rd_entries(ref_groups[[g]])
+}
+```

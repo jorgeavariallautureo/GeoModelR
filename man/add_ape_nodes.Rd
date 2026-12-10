@@ -49,8 +49,8 @@ replaced.
 }
 \examples{
 anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-                         package = "GeoModelR")
-tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+                         package = "BioContinuum")
+tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 phy <- ape::read.nexus(tree_file)
 
 # Option 1 - at parse time

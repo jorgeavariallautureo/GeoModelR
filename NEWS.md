@@ -1,3 +1,32 @@
+# BioContinuum 0.4.0
+
+* The package has been renamed from GeoModelR to BioContinuum, and the GitHub
+  repository from `avaria-llautureo/GeoModelR` to
+  `avaria-llautureo/BioContinuum` (GitHub redirects the old address). Replace
+  `library(GeoModelR)` with `library(BioContinuum)`. The example data are the
+  same.
+* `fetch_etopo2022()` and the `age0_override` argument of
+  `load_raster_maps()` were removed.
+* `geojsonsf` and `httr2` are now imported, so they are installed together
+  with the package. `rgplates` needs both for every download from the GPlates
+  Web Service but does not install them itself.
+* `plot_node()`, `plot_timeinterval()` and `plot_clade()` have a new
+  `projection` argument to draw the map in other projections:
+  `"mollweide"` (Mollweide), or any projection that `sf::st_crs()` accepts,
+  e.g. `"+proj=robin"`. The default (`NULL`) is the flat longitude-latitude
+  map, as before.
+* `plot_node()` draws bigger, less transparent points by default
+  (`pt_size = 1.5`, `pt_alpha = 0.4`; previously 0.8 and 0.15).
+* `plot_timeinterval()` draws the node medians smaller (`med_size = 2`,
+  previously 3), slightly transparent and with a thin white outline, with
+  internal nodes on top of tips, so clustered nodes stay visible.
+* `write_buildmaps_file()` with `offset`: the "Ages included" message now
+  counts only the maps written to the file. Maps younger than the offset
+  were counted before, although they are left out of the file.
+* New user manual, with worked examples for every function. Its R Markdown
+  source is in the `manual/` folder of the repository (not part of the
+  installed package).
+
 # GeoModelR 0.3.2
 
 ## New features
@@ -38,16 +67,12 @@
 ## New features
 
 * Restriction maps from local raster files. Geo model restrictions can now
-  be built from continuous palaeo-elevation and bathymetry rasters (e.g. the
-  Scotese PaleoDEMs), or any other gridded variable,
-  not only from GPlates coastline polygons.
+  be built from raster maps of any gridded variable, not only from GPlates
+  coastline polygons.
   - `load_raster_maps()` registers a folder of raster files, one per age
     (ages read from file names with `age_regex`; `values_var` names the
     variable), or one present-day map with `file =`. Only EPSG:4326 rasters
-    are accepted (`check_crs = FALSE` overrides). `age0_override` replaces
-    the series' own 0 Ma map with an observational present-day DEM.
-  - `fetch_etopo2022()` downloads and caches the ETOPO 2022 60 arc-second
-    bedrock relief model for use as a present-day map.
+    are accepted (`check_crs = FALSE` overrides).
   - `paleomap_to_csv()` replaces `sf_to_csv()`. With `source = "raster"`,
     cells inside `mask_range` (one or several ranges, bounds inclusive)
     become 1 and all others 0; `invert` swaps them. Cells with no value

@@ -1,0 +1,33 @@
+# References {#references}
+
+Avaria-Llautureo, J., Püschel, T. A., Meade, A., Baker, J., Nicholson, S. L.,
+& Venditti, C. (2025). The radiation and geographic expansion of primates
+through diverse climates. *Proceedings of the National Academy of
+Sciences*, 122(32), e2423833122.
+<https://doi.org/10.1073/pnas.2423833122>
+
+Avaria-Llautureo, J., Rivadeneira, M. M., Venditti, C., & Luna-Jorquera, G.
+(2026). Seabird range contraction and dispersal under climate change.
+*Nature Climate Change*, 16, 836–842.
+<https://doi.org/10.1038/s41558-026-02655-4>
+
+O'Donovan, C., Meade, A., & Venditti, C. (2018). Dinosaurs reveal the
+geographical signature of an evolutionary radiation. *Nature Ecology &
+Evolution*, 2, 452–458. <https://doi.org/10.1038/s41559-017-0454-6>
+
+Venditti, C., Meade, A., & Pagel, M. (2011). Multiple routes to mammalian
+diversity. *Nature*, 479, 393–396. <https://doi.org/10.1038/nature10516>
+
+BayesTraits V5 manual and software:
+<https://www.evolution.reading.ac.uk/BayesTraitsV5.0.3/BayesTraitsV5.0.3.html>
+
+`rgplates` R package (interface to the GPlates Web Service):
+<https://CRAN.R-project.org/package=rgplates>
+
+`rnaturalearth` R package (present-day country outlines, used in Chapter
+\@ref(node-maps)): <https://CRAN.R-project.org/package=rnaturalearth>
+
+BioContinuum source code and issue tracker:
+<https://github.com/avaria-llautureo/BioContinuum>
+
+To cite BioContinuum itself, run `citation("BioContinuum")` in R.

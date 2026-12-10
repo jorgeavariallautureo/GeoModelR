@@ -1,8 +1,8 @@
 # Shared example data (bundled with the package). Read once per test run.
 example_files <- function() {
   list(
-    anc  = system.file("extdata", "Primate.AncStates.txt", package = "GeoModelR"),
-    tree = system.file("extdata", "Median.trees", package = "GeoModelR")
+    anc  = system.file("extdata", "Primate.AncStates.txt", package = "BioContinuum"),
+    tree = system.file("extdata", "Median.trees", package = "BioContinuum")
   )
 }
 

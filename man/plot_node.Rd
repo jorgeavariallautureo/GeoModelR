@@ -12,13 +12,14 @@ plot_node(
   bbox = NULL,
   show_points = TRUE,
   pt_col = "#c0392b",
-  pt_size = 0.8,
-  pt_alpha = 0.15,
+  pt_size = 1.5,
+  pt_alpha = 0.4,
   show_density = FALSE,
   show_median = FALSE,
   phy = NULL,
   tree_width = 0.5,
   maps = NULL,
+  projection = NULL,
   title = NULL
 )
 }
@@ -38,9 +39,9 @@ NULL (default) = full world map.}
 
 \item{pt_col}{Character. Point colour (default "#c0392b").}
 
-\item{pt_size}{Numeric. Point size (default 0.8).}
+\item{pt_size}{Numeric. Point size (default 1.5).}
 
-\item{pt_alpha}{Numeric 0-1. Point transparency (default 0.15).}
+\item{pt_alpha}{Numeric 0-1. Point transparency (default 0.4).}
 
 \item{show_density}{Logical. Overlay 50\%/95\% HPD contours (default FALSE).
 Requires ggdensity.}
@@ -52,6 +53,14 @@ Requires ggdensity.}
 \item{tree_width}{Numeric. Relative width of the tree panel (default 0.5).}
 
 \item{maps}{A geo_paleomaps object. Avoids GWS calls.}
+
+\item{projection}{Character or NULL. Map projection. NULL (default) =
+flat longitude-latitude map. Other projections can be
+used: \code{"mollweide"} for the Mollweide equal-area
+projection, or any projection that
+\code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+(Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+\code{bbox} is still given in degrees.}
 
 \item{title}{Character or NULL. Custom plot title.}
 }
@@ -65,13 +74,16 @@ Plot the posterior distribution of coordinates for a single node
 \dontrun{
 # Requires an internet connection (palaeomaps from the GPlates Web Service)
 anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-                         package = "GeoModelR")
-tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+                         package = "BioContinuum")
+tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 phy  <- ape::read.nexus(tree_file)
 geo  <- read_geo_ancstates(anc_file, phy = phy)
 
 plot_node(geo, "Node-00008")
 plot_node(geo, "Node-00008", bbox = c(-82, -33, -56, -15))
+
+# Other map projections, e.g. Mollweide
+plot_node(geo, "Node-00008", projection = "mollweide")
 
 # Download the maps once and reuse them; add the tree panel
 maps <- get_paleomaps(geo)

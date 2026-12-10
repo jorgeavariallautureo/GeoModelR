@@ -1,0 +1,33 @@
+# (APPENDIX) Appendix {-}
+
+# How this manual was built {#build-info}
+
+The manual was built on `r format(Sys.Date(), "%d %B %Y")` from the R
+Markdown source in the `manual/` folder of the BioContinuum repository, with
+`r R.version.string`. Palaeomaps and reconstructions came from the GPlates
+Web Service, PALEOMAP model. The main package versions:
+
+```{r, echo = FALSE}
+pk <- c("BioContinuum", "ape", "sf", "terra", "rgplates", "ggplot2", "ggtree",
+        "deeptime", "patchwork", "ggdensity", "rnaturalearth", "rmarkdown",
+        "bookdown", "knitr")
+data.frame(package = pk,
+           version = vapply(pk, function(p) as.character(packageVersion(p)), ""),
+           row.names = NULL)
+```
+
+To rebuild the manual, see `manual/README.md` in the repository.
+
+```{r cover, echo = FALSE, fig.show = "hide", fig.width = 8.27, fig.height = 4.0, dpi = 300, dev.args = list(bg = "#22313F")}
+# Cover picture: crown primate posterior on the 64 Ma palaeomap
+cov_pts <- geo$coords[geo$coords$node_name == crown_nm, ]
+ggplot() +
+  geom_sf(data = maps$coastlines[["64"]], fill = "#3E5566", colour = NA) +
+  geom_point(data = cov_pts, aes(longitude, latitude), colour = gm_col[["node"]],
+             size = 1.6, alpha = 0.75) +
+  coord_sf(xlim = c(-180, 180), ylim = c(-90, 84), expand = FALSE) +
+  theme_void() +
+  theme(panel.background = element_rect(fill = gm_col[["ink"]], colour = NA),
+        plot.background  = element_rect(fill = gm_col[["ink"]], colour = NA),
+        plot.margin = margin(0, 0, 0, 0))
+```

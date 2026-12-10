@@ -1,0 +1,107 @@
+---
+output:
+  bookdown::pdf_document2:
+    latex_engine: pdflatex
+    toc: false
+    number_sections: true
+    highlight: tango
+    fig_caption: true
+    includes:
+      in_header: tex/preamble.tex
+    pandoc_args:
+      - "--lua-filter=filters/callouts.lua"
+      - "--top-level-division=chapter"
+documentclass: report
+classoption: [11pt, a4paper, oneside]
+lang: en-GB
+---
+
+```{r setup, include = FALSE}
+# The manual's own setup: output boxes, figure style, reference generator.
+source("R/manual_setup.R")
+
+# Every chunk runs in _build/work, so the files the examples write stay out of
+# the rest of the repository.
+manual_dir <- normalizePath(getwd(), winslash = "/")
+work_dir   <- file.path(manual_dir, "_build", "work")
+unlink(work_dir, recursive = TRUE)      # start every build from an empty folder
+dir.create(work_dir, recursive = TRUE, showWarnings = FALSE)
+knitr::opts_knit$set(root.dir = work_dir)
+gm_set_work_dir(work_dir)
+knitr::opts_chunk$set(cache.path = file.path(manual_dir, "_build", "cache", ""))
+
+library(BioContinuum)
+library(ggplot2)
+gm_version <- as.character(utils::packageVersion("BioContinuum"))
+```
+
+```{=latex}
+\begin{titlepage}
+\newgeometry{top=0mm, bottom=0mm, left=0mm, right=0mm}
+\pagecolor{gmInk}\color{white}
+\vspace*{38mm}
+\hspace*{25mm}\begin{minipage}{160mm}
+{\sffamily\fontsize{13}{15}\selectfont\color{gmAccentLight}R PACKAGE \textbullet\ USER MANUAL}\par\vspace{6mm}
+{\sffamily\bfseries\fontsize{46}{50}\selectfont BioContinuum}\par\vspace{5mm}
+{\sffamily\fontsize{17}{22}\selectfont Continuous biogeography and evolution\\[1mm] on a changing globe: a guide with worked examples}\par
+\end{minipage}
+\par\vspace{14mm}
+\noindent\includegraphics[width=\paperwidth]{`r knitr::fig_chunk("cover", "png")`}
+\par\vspace{12mm}
+\hspace*{25mm}\begin{minipage}{160mm}\sffamily\small
+\renewcommand{\arraystretch}{1.5}
+\begin{tabular}{@{}l@{\hspace{8mm}}l@{}}
+{\color{gmAccentLight}Package}    & BioContinuum `r gm_version` \\
+{\color{gmAccentLight}Author}     & Jorge Avaria-Llautureo (University of Reading) \\
+{\color{gmAccentLight}Source}     & \href{https://github.com/avaria-llautureo/BioContinuum}{\color{white}github.com/avaria-llautureo/BioContinuum} \\
+{\color{gmAccentLight}Works with} & BayesTraits v5 or later (Geo model) \\
+{\color{gmAccentLight}Built}      & `r format(Sys.Date(), "%d %B %Y")`, with `r R.version.string` \\
+\end{tabular}
+\end{minipage}
+\vfill
+\hspace*{25mm}{\sffamily\scriptsize\color{gmAccentLight}Cover: posterior locations of the crown primate ancestor (64 Ma) from the example data, on the 64 Ma PALEOMAP palaeomap.}
+\par\vspace{12mm}
+\end{titlepage}
+\restoregeometry
+\nopagecolor\color{black}
+\pagenumbering{roman}
+\tableofcontents
+\clearpage
+\pagenumbering{arabic}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "01-introduction.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "02-quick-start.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "03-installation.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "04-example-data.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "05-cleaning.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "06-palaeomaps.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "07-node-maps.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "08-output.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "09-reference.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "10-troubleshooting.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "11-references.Rmd")}
+```
+
+```{r, child = file.path(manual_dir, "chapters", "12-appendix.Rmd")}
+```

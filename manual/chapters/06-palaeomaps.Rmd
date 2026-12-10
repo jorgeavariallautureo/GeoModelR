@@ -1,0 +1,373 @@
+# Workflow 2: preparing palaeomaps {#palaeomaps}
+
+## Overview
+
+To restrict ancestral locations to land (or sea), BayesTraits needs one map
+per time slice. Each map is a CSV grid of longitude, latitude and a 1/0
+value: 1 where a node may sit, 0 where it may not. A *BuildMaps* text file
+lists the CSVs and the time interval each one covers; BayesTraits compiles
+them into one binary file.
+
+BioContinuum can build these maps from two kinds of source:
+
+| Source | Functions | What 1 means |
+|:-------|:----------|:-------------|
+| GPlates palaeocoastlines, downloaded from the GPlates Web Service | `get_paleomaps()`, `fill_missing_maps()` | Land (inside a coastline polygon) |
+| Local raster maps of any gridded variable | `load_raster_maps()` | Cells whose value falls inside the range you choose with `mask_range` |
+
+Both then go through the same functions: `paleomap_to_csv()` writes the
+grids and `write_buildmaps_file()` writes the BuildMaps file. Single nodes
+can be given their own map in between, with `restrict_node_map()`
+(Chapter \@ref(node-maps)).
+
+## Downloading GPlates palaeocoastlines
+
+`get_paleomaps()` downloads one coastline map per million years, from 0 Ma
+to `max_age`. Give it `max_age` directly (for data preparation, before
+BayesTraits has run) or a `geo_ancstates` object (after). The root of the
+primate tree is `r sprintf("%.2f", root_age)` Ma old, so maps are needed up to
+`r ceiling(root_age)` Ma:
+
+```{r get-maps, cache = TRUE}
+max_age <- ceiling(max(ape::node.depth.edgelength(phy)))
+max_age
+maps <- get_paleomaps(max_age = max_age, model = "PALEOMAP")
+```
+
+The download takes a few minutes and pauses briefly between requests to
+avoid rate limits. The GPlates Web Service sometimes fails for individual
+ages; those are recorded in `maps$failed`. `fill_missing_maps()` retries
+them, and can also add new ages (`ages = 76:80`):
+
+```{r}
+maps <- fill_missing_maps(maps)     # retries any ages listed in maps$failed
+maps
+```
+
+`model` selects the plate model. The default is `"PALEOMAP"`; see
+`rgplates::reconstruct()` for the alternatives. Use the same model
+throughout an analysis.
+
+::: {.tip}
+Download the maps once and pass the object to every function that accepts
+`maps =`. This avoids repeated requests to the web service. Save it with
+`saveRDS(maps, "maps.rds")` to reuse it in later sessions.
+:::
+
+## Inspecting one map
+
+With a single age and the default `write = FALSE`, `paleomap_to_csv()`
+returns the grid as a data frame so you can check it before writing every
+age. `resolution` is the cell size in degrees:
+
+```{r}
+df <- paleomap_to_csv(age = 50, maps = maps, resolution = 2)
+head(df)
+table(df$mask)
+```
+
+```{r grid-50, fig.height = 3.8, fig.cap = "The 50 Ma restriction grid at 2-degree resolution, as BayesTraits will see it. Cells whose centre lies inside a palaeocoastline polygon are 1 (land); all others are 0 (ocean)."}
+ggplot(df, aes(Lon, Lat, fill = factor(mask))) +
+  geom_raster() +
+  scale_fill_manual(values = c("0" = "#D6E6EE", "1" = "#C9B27C"),
+                    labels = c("0 (ocean)", "1 (land)"), name = NULL) +
+  coord_fixed(expand = FALSE) +
+  labs(x = "Palaeolongitude", y = "Palaeolatitude") +
+  theme_manual()
+```
+
+## Writing all the grids
+
+With several ages, `paleomap_to_csv()` writes one file per age to `dir`,
+named `<prefix><age>.csv` (`mask_0.csv`, `mask_1.csv`, ...):
+
+```{r}
+paleomap_to_csv(age = maps$ages, maps = maps, resolution = 1, dir = "maps_csv")
+length(list.files("maps_csv"))
+```
+
+Each file has a header and one row per cell:
+
+```{r, echo = FALSE, results = "asis"}
+show_file("maps_csv/mask_50.csv", n = 4, label = "maps_csv/mask_50.csv")
+```
+
+```{r grid-series, echo = FALSE, fig.height = 4.1, fig.cap = "Four of the 76 restriction grids written to maps\\_csv/ (1-degree cells). Land (1) is shown in sand, ocean (0) in blue."}
+series <- do.call(rbind, lapply(c(0, 25, 50, 75), function(a) {
+  g <- read.csv(sprintf("maps_csv/mask_%d.csv", a))
+  g$age <- sprintf("mask_%d.csv  (%d Ma)", a, a)
+  g
+}))
+series$age <- factor(series$age, levels = unique(series$age))
+ggplot(series, aes(Lon, Lat, fill = factor(mask))) +
+  geom_raster() +
+  facet_wrap(~ age, ncol = 2) +
+  scale_fill_manual(values = c("0" = "#D6E6EE", "1" = "#C9B27C"), guide = "none") +
+  coord_fixed(expand = FALSE) +
+  theme_manual(9) +
+  theme(axis.title = element_blank(), axis.text = element_blank(),
+        panel.grid = element_blank())
+```
+
+**Choosing a resolution.** A 1-degree cell is about 111 km wide at the
+equator, narrower in longitude towards the poles. Finer grids follow
+coastlines more closely but make larger files. For GPlates sources the
+default is 1 degree.
+
+## Writing the BuildMaps file
+
+`write_buildmaps_file()` lists every CSV and the time interval it covers.
+Each map covers the ages closest to it, using midpoints between
+neighbouring maps, so every point in time is covered by exactly one map:
+
+```{r}
+write_buildmaps_file(maps, bin_file = "PrimateMaps.bin",
+                     out_file = "BuildPrimateMaps.txt")
+```
+
+```{r, echo = FALSE, results = "asis"}
+show_file("BuildPrimateMaps.txt", n = 6, tail = 2)
+```
+
+| Map | Covers (Ma) | Rule |
+|:----|:------------|:-----|
+| `mask_0.csv` | 0 to 0.5 | The first map starts at 0 |
+| `mask_N.csv` | N − 0.5 to N + 0.5 | Halfway to each neighbour |
+| `mask_MAX.csv` | MAX − 0.5 to MAX + 0.5 | Or up to `ceiling(max_age) + 0.5` when `max_age` is set |
+
+The first line names the binary file BayesTraits will create and the
+spatial index grid (`lon_boxes` × `lat_boxes`, default 250 × 150 as
+recommended in the BayesTraits manual). The `prefix` must match the one used
+in `paleomap_to_csv()`. Times are written with up to six decimals, which
+matters for the narrow intervals of node maps (Chapter \@ref(node-maps)).
+
+::: {.important}
+Every node needs a map. If the oldest map is younger than the root of the
+tree, set `max_age` to the root age so the last map is extended to cover it.
+:::
+
+## Exporting coastline geometry
+
+`export_restriction_maps()` writes the boundary itself rather than a grid:
+for GPlates maps, the coastline polygon vertices (two columns, longitude and
+latitude, without a header). This is useful for custom plots or other
+processing, but BayesTraits needs the grids from `paleomap_to_csv()`.
+
+```{r}
+export_restriction_maps(maps, dir = "restriction_maps", ages = c(0, 50))
+b <- read.csv("restriction_maps/mask_50.csv", header = FALSE,
+              col.names = c("Lon", "Lat"))
+nrow(b)
+```
+
+## One present-day map for the whole tree {#present-day-map}
+
+For a young clade, or a within-species tree, the Earth barely changed over
+the tree's history, so one present-day map can serve every node. Download
+just age 0, then extend it to the root with `max_age`:
+
+```{r present-map, cache = TRUE}
+present <- get_paleomaps(ages = 0)
+```
+
+```{r}
+paleomap_to_csv(age = 0, maps = present, write = TRUE, dir = "maps_present")
+write_buildmaps_file(present, max_age = 1.2, out_file = "BuildPresentMap.txt")
+```
+
+```{r, echo = FALSE, results = "asis"}
+show_file("BuildPresentMap.txt")
+```
+
+Without `max_age`, a single map covers only 0 to 0.5 Ma, and
+`write_buildmaps_file()` warns that older nodes would get no map.
+
+## Restriction maps from raster files {#raster-maps}
+
+Coastline polygons only distinguish land from ocean. Raster maps of a
+continuous variable allow any restriction you can express as a range of
+values: cells whose value falls inside the range become 1, all others 0.
+
+### The example files
+
+To keep the examples quick and self-contained, this section uses a small
+synthetic series: five GeoTIFF files (0, 5, 10, 15 and 20 Ma) at 0.5
+degrees, holding a made-up variable with values from about 0 to 1 and no
+units. The pattern shifts a little with age, so each map is different. This
+is how they were made:
+
+```{r synthetic-maps}
+dir.create("synthetic_maps", showWarnings = FALSE)
+template <- terra::rast(resolution = 0.5, crs = "EPSG:4326",
+                        extent = terra::ext(-180, 180, -90, 90))
+xy  <- terra::xyFromCell(template, seq_len(terra::ncell(template)))
+rad <- pi / 180
+for (a in c(0, 5, 10, 15, 20)) {
+  v <- template
+  terra::values(v) <- 0.5 +
+    0.3 * sin((2 * xy[, 1] + 4 * a) * rad) * cos(xy[, 2] * rad) +
+    0.2 * cos(3 * xy[, 2] * rad)
+  names(v) <- "value"
+  terra::writeRaster(v, sprintf("synthetic_maps/map_%dMa.tif", a),
+                     overwrite = TRUE)
+}
+list.files("synthetic_maps")
+```
+
+The functions work the same way on your own raster files.
+
+### Registering the files
+
+`load_raster_maps()` registers one file per age from a folder. It reads each
+file's age from its name with `age_regex`, a regular expression with one
+capture group around the number, so any naming convention works. `pattern`
+filters the file list first (the default is NetCDF, `.nc`). Only the file
+paths are recorded; each raster is read when it is needed.
+
+```{r}
+rmaps <- load_raster_maps(dir = "synthetic_maps", age_regex = "_([0-9]+)Ma\\.tif$",
+                          pattern = "\\.tif$", label = "Synthetic maps")
+rmaps
+rmaps$files
+```
+
+Rasters must be in geographic coordinates (EPSG:4326, longitude and
+latitude in degrees). Reproject others first with `terra::project()`. When a
+file holds several variables (as NetCDF files often do), name the one to use
+with `values_var`, e.g. `values_var = "value"`.
+
+For a single present-day map used for the whole tree, register one file
+with `load_raster_maps(file = )` instead, and give
+`write_buildmaps_file()` a `max_age`, as in Section \@ref(present-day-map).
+
+### Choosing what 1 means with `mask_range`
+
+With `source = "raster"`, `paleomap_to_csv()` sets cells whose value falls
+inside `mask_range` to 1 and all others to 0. Bounds are inclusive. There is
+deliberately no default: you decide what the restriction means for your
+analysis.
+
+```{r}
+high <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                        mask_range = c(0.6, Inf))
+mid  <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                        mask_range = c(0.3, 0.5))
+c(high = sum(high$mask), mid = sum(mid$mask), cells = nrow(high))
+```
+
+A list of ranges combines several ranges into one mask, and `invert = TRUE`
+swaps 1 and 0. Cells with no value (`NA`) are always 0, because BayesTraits
+reads only 1 and 0.
+
+```{r}
+# Two ranges combined into one mask
+ends <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                        mask_range = list(c(-Inf, 0.2), c(0.8, Inf)))
+not_high <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                            mask_range = c(0.6, Inf), invert = TRUE)
+c(ends = sum(ends$mask), not_high = sum(not_high$mask))
+```
+
+```{r mask-range, fig.height = 5.4, fig.cap = "The same synthetic 10 Ma map turned into three different restrictions with mask\\_range. Cells set to 1 are shown in blue."}
+both <- rbind(
+  cbind(high, restriction = "mask_range = c(0.6, Inf)"),
+  cbind(mid,  restriction = "mask_range = c(0.3, 0.5)"),
+  cbind(ends, restriction = "mask_range = list(c(-Inf, 0.2), c(0.8, Inf))"))
+both$restriction <- factor(both$restriction, levels = unique(both$restriction))
+ggplot(both, aes(Lon, Lat, fill = factor(mask))) +
+  geom_raster() +
+  facet_wrap(~ restriction, ncol = 2) +
+  scale_fill_manual(values = c("0" = "#EDF1F3", "1" = "#2C7FB8"),
+                    name = "mask") +
+  coord_fixed(expand = FALSE) +
+  theme_manual(9) +
+  theme(axis.title = element_blank(), axis.text = element_blank(),
+        panel.grid = element_blank(), legend.position = c(0.75, 0.25))
+```
+
+### Resolution and smoothing
+
+For raster sources, `paleomap_to_csv()` uses the native resolution unless
+you set `resolution`. It warns when a map finer than 0.5 degrees would be
+written, because the CSVs become very large: a global map at 1 arc-minute
+has about 233 million cells. Setting `resolution` resamples every map, with
+`resample_method` `"bilinear"` (default) or `"cubicspline"` (smoother,
+slower):
+
+```{r}
+coarse <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                          mask_range = c(0.6, Inf), resolution = 2)
+fine   <- paleomap_to_csv(age = 10, maps = rmaps, source = "raster",
+                          mask_range = c(0.6, Inf), resolution = 0.25,
+                          resample_method = "cubicspline")
+c(cells_2deg = nrow(coarse), cells_0.25deg = nrow(fine))
+```
+
+::: {.note}
+A resolution finer than the source interpolates the values before
+thresholding. This gives a smoother 1/0 boundary instead of blocky steps,
+which may help the MCMC move, but it is interpolation of existing data, not
+new information, and should be described that way in any write-up.
+:::
+
+### Writing the grids and the BuildMaps file
+
+The synthetic maps are 5 Ma apart, so each covers 2.5 Ma either side.
+`max_age` extends the oldest map (20 Ma) to cover a root at 22 Ma:
+
+```{r}
+paleomap_to_csv(age = rmaps$ages, maps = rmaps, source = "raster",
+                mask_range = c(0.3, 0.5), resolution = 1,
+                dir = "maps_csv_raster")
+write_buildmaps_file(rmaps, max_age = 22, out_file = "BuildRasterMaps.txt",
+                     bin_file = "RasterMaps.bin")
+```
+
+```{r, echo = FALSE, results = "asis"}
+show_file("BuildRasterMaps.txt")
+```
+
+### Tracing the boundary
+
+For raster maps, `export_restriction_maps()` traces the edge of the
+`mask_range` as a contour line at the native resolution, and writes its
+vertices:
+
+```{r}
+export_restriction_maps(rmaps, dir = "raster_edges", ages = 10,
+                        mask_range = c(0.6, Inf))
+e <- read.csv("raster_edges/mask_10.csv", header = FALSE,
+              col.names = c("Lon", "Lat"))
+nrow(e)
+```
+
+```{r contour, fig.height = 3.6, fig.cap = "The traced edge of mask\\_range = c(0.6, Inf) on the synthetic 10 Ma map (black points, from export\\_restriction\\_maps()) over the values."}
+v10 <- as.data.frame(terra::rast("synthetic_maps/map_10Ma.tif"), xy = TRUE)
+ggplot() +
+  geom_raster(data = v10, aes(x, y, fill = value)) +
+  geom_point(data = e, aes(Lon, Lat), size = 0.05, colour = gm_col[["ink"]]) +
+  scale_fill_gradient(low = "#F4F1E8", high = "#2C7FB8",
+                      name = "Synthetic\nvalue") +
+  coord_fixed(expand = FALSE) +
+  labs(x = NULL, y = NULL) +
+  theme_manual(9) + theme(legend.position = "right")
+```
+
+## Running BayesTraits
+
+The rest happens in BayesTraits. Following the BayesTraits manual, compile
+the CSV grids into a binary file, then load it in the Geo model analysis:
+
+```{=latex}
+\begin{gmfile}{BAYESTRAITS}
+\begin{Verbatim}[fontsize=\small]
+BuildMaps BuildPrimateMaps.txt
+LoadMaps PrimateMaps.bin
+\end{Verbatim}
+\end{gmfile}
+```
+
+BayesTraits writes the posterior ancestral locations to
+`*.AncStates.txt`, which is where Workflow 3 (Chapter \@ref(output)) begins.
+Use the cleaned tree from Workflow 1 in the analysis, and keep it: the same
+tree is needed to read the output.

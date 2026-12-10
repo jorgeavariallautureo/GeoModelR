@@ -1,4 +1,4 @@
 library(testthat)
-library(GeoModelR)
+library(BioContinuum)
 
-test_check("GeoModelR")
+test_check("BioContinuum")

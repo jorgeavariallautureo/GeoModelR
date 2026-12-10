@@ -1,5 +1,5 @@
 # =============================================================================
-# GeoModelR - Visualisation Functions
+# BioContinuum - Visualisation Functions
 # Functions to explore BayesTraits Geo model output (*.AncStates.txt files).
 # Run these AFTER your BayesTraits analysis.
 #
@@ -22,14 +22,21 @@
 #'                     NULL (default) = full world map.
 #' @param show_points  Logical. Plot MCMC sample as points (default TRUE).
 #' @param pt_col       Character. Point colour (default "#c0392b").
-#' @param pt_size      Numeric. Point size (default 0.8).
-#' @param pt_alpha     Numeric 0-1. Point transparency (default 0.15).
+#' @param pt_size      Numeric. Point size (default 1.5).
+#' @param pt_alpha     Numeric 0-1. Point transparency (default 0.4).
 #' @param show_density Logical. Overlay 50%/95% HPD contours (default FALSE).
 #'                     Requires ggdensity.
 #' @param show_median  Logical. Mark posterior median with a diamond (default FALSE).
 #' @param phy          A phylo object (ape). Adds a tree panel beside the map.
 #' @param tree_width   Numeric. Relative width of the tree panel (default 0.5).
 #' @param maps         A geo_paleomaps object. Avoids GWS calls.
+#' @param projection   Character or NULL. Map projection. NULL (default) =
+#'                     flat longitude-latitude map. Other projections can be
+#'                     used: \code{"mollweide"} for the Mollweide equal-area
+#'                     projection, or any projection that
+#'                     \code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+#'                     (Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+#'                     \code{bbox} is still given in degrees.
 #' @param title        Character or NULL. Custom plot title.
 #' @return A ggplot2 or patchwork object.
 #'
@@ -37,13 +44,16 @@
 #' \dontrun{
 #' # Requires an internet connection (palaeomaps from the GPlates Web Service)
 #' anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-#'                          package = "GeoModelR")
-#' tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+#'                          package = "BioContinuum")
+#' tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 #' phy  <- ape::read.nexus(tree_file)
 #' geo  <- read_geo_ancstates(anc_file, phy = phy)
 #'
 #' plot_node(geo, "Node-00008")
 #' plot_node(geo, "Node-00008", bbox = c(-82, -33, -56, -15))
+#'
+#' # Other map projections, e.g. Mollweide
+#' plot_node(geo, "Node-00008", projection = "mollweide")
 #'
 #' # Download the maps once and reuse them; add the tree panel
 #' maps <- get_paleomaps(geo)
@@ -57,13 +67,14 @@ plot_node <- function(geo,
                               bbox         = NULL,
                               show_points  = TRUE,
                               pt_col       = "#c0392b",
-                              pt_size      = 0.8,
-                              pt_alpha     = 0.15,
+                              pt_size      = 1.5,
+                              pt_alpha     = 0.4,
                               show_density = FALSE,
                               show_median  = FALSE,
                               phy          = NULL,
                               tree_width   = 0.5,
                               maps         = NULL,
+                              projection   = NULL,
                               title        = NULL) {
 
   if (!requireNamespace("ggplot2", quietly = TRUE))
@@ -90,7 +101,8 @@ plot_node <- function(geo,
   )
 
   p_map <- ggplot2::ggplot() +
-    .palaeomap_base(age_int, model, ext$xlim, ext$ylim, maps = maps)
+    .palaeomap_base(age_int, model, ext$xlim, ext$ylim, maps = maps,
+                    projection = projection, zoom = !is.null(bbox))
 
   if (show_points) {
     p_map <- p_map + ggplot2::geom_point(
@@ -180,15 +192,22 @@ plot_node <- function(geo,
 #' @param pt_size       Numeric. Point size (default 0.4).
 #' @param pt_alpha      Numeric 0-1. Point transparency (default 0.15).
 #' @param show_median   Logical. Plot posterior median per node (default TRUE).
-#' @param med_size      Numeric. Median symbol size (default 3).
+#' @param med_size      Numeric. Median symbol size (default 2).
 #' @param maps          A geo_paleomaps object. Avoids GWS calls.
+#' @param projection    Character or NULL. Map projection. NULL (default) =
+#'                      flat longitude-latitude map. Other projections can be
+#'                      used: \code{"mollweide"} for the Mollweide equal-area
+#'                      projection, or any projection that
+#'                      \code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+#'                      (Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+#'                      \code{bbox} is still given in degrees.
 #' @return A ggplot2 object.
 #'
 #' @examples
 #' \dontrun{
 #' # Requires an internet connection (GPlates Web Service)
 #' geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-#'                                       package = "GeoModelR"))
+#'                                       package = "BioContinuum"))
 #' plot_timeinterval(geo, age_min = 0, age_max = 8)
 #'
 #' maps <- get_paleomaps(max_age = 8)
@@ -210,8 +229,9 @@ plot_timeinterval <- function(geo,
                                  pt_size       = 0.4,
                                  pt_alpha      = 0.15,
                                  show_median   = TRUE,
-                                 med_size      = 3,
-                                 maps          = NULL) {
+                                 med_size      = 2,
+                                 maps          = NULL,
+                                 projection    = NULL) {
 
   if (!requireNamespace("ggplot2", quietly = TRUE))
     stop("Package 'ggplot2' is required.")
@@ -265,7 +285,8 @@ plot_timeinterval <- function(geo,
            list(xlim = c(-180, 180), ylim = c(-90, 90))
 
   p <- ggplot2::ggplot() +
-    .palaeomap_base(map_age_used, model, ext$xlim, ext$ylim, maps = maps)
+    .palaeomap_base(map_age_used, model, ext$xlim, ext$ylim, maps = maps,
+                    projection = projection, zoom = !is.null(bbox))
 
   if (show_points) {
     p <- p + ggplot2::geom_point(
@@ -276,23 +297,33 @@ plot_timeinterval <- function(geo,
   }
 
   if (show_median) {
+    # Tips first, internal nodes last, so internal nodes are drawn on top.
+    # Semi-transparent symbols with a thin white outline keep clustered
+    # nodes distinct.
+    medians <- medians[order(!medians$is_tip), ]
     p <- p +
       ggplot2::geom_point(
         data    = medians,
         mapping = ggplot2::aes(x = longitude, y = latitude,
-                               colour = is_tip, shape = is_tip),
-        size = med_size
+                               fill = is_tip, shape = is_tip),
+        size = med_size, alpha = 0.75, colour = "white", stroke = 0.3
       ) +
-      ggplot2::scale_colour_manual(
+      ggplot2::scale_fill_manual(
         name = "Node type",
         values = c("TRUE" = "#2980b9", "FALSE" = "#c0392b"),
-        labels = c("TRUE" = "Tip", "FALSE" = "Internal")
+        labels = c("TRUE" = "Tip", "FALSE" = "Internal"),
+        breaks = c("FALSE", "TRUE")
       ) +
       ggplot2::scale_shape_manual(
         name = "Node type",
-        values = c("TRUE" = 16, "FALSE" = 18),
-        labels = c("TRUE" = "Tip", "FALSE" = "Internal")
-      )
+        values = c("TRUE" = 21, "FALSE" = 23),
+        labels = c("TRUE" = "Tip", "FALSE" = "Internal"),
+        breaks = c("FALSE", "TRUE")
+      ) +
+      ggplot2::guides(fill = ggplot2::guide_legend(
+        override.aes = list(size = 3, alpha = 1))) +
+      ggplot2::theme(legend.key = ggplot2::element_rect(fill = "white",
+                                                        colour = NA))
   }
 
   p + ggplot2::labs(
@@ -326,13 +357,20 @@ plot_timeinterval <- function(geo,
 #' @param med_size      Numeric. Median symbol size (default 3).
 #' @param label_nodes   Logical. Add node name labels (default FALSE).
 #' @param maps          A geo_paleomaps object. Avoids GWS calls.
+#' @param projection    Character or NULL. Map projection. NULL (default) =
+#'                      flat longitude-latitude map. Other projections can be
+#'                      used: \code{"mollweide"} for the Mollweide equal-area
+#'                      projection, or any projection that
+#'                      \code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+#'                      (Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+#'                      \code{bbox} is still given in degrees.
 #' @return A ggplot2 object.
 #'
 #' @examples
 #' \dontrun{
 #' # Requires an internet connection (GPlates Web Service)
 #' geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-#'                                       package = "GeoModelR"))
+#'                                       package = "BioContinuum"))
 #' lemurs <- find_tips(geo, "^(Lemur|Eulemur|Varecia)_")
 #' plot_clade(geo, tips = lemurs)
 #'
@@ -355,7 +393,8 @@ plot_clade <- function(geo,
                                show_median   = TRUE,
                                med_size      = 3,
                                label_nodes   = FALSE,
-                               maps          = NULL) {
+                               maps          = NULL,
+                               projection    = NULL) {
 
   if (!requireNamespace("ggplot2", quietly = TRUE))
     stop("Package 'ggplot2' is required.")
@@ -418,7 +457,8 @@ plot_clade <- function(geo,
            list(xlim = c(-180, 180), ylim = c(-90, 90))
 
   p <- ggplot2::ggplot() +
-    .palaeomap_base(map_age_used, model, ext$xlim, ext$ylim, maps = maps)
+    .palaeomap_base(map_age_used, model, ext$xlim, ext$ylim, maps = maps,
+                    projection = projection, zoom = !is.null(bbox))
 
   if (show_points) {
     p <- p + ggplot2::geom_point(

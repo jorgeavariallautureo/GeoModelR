@@ -1,0 +1,165 @@
+% ---------------------------------------------------------------------------
+% BioContinuum User Manual: LaTeX style
+% Uses only standard TeX Live packages (TinyTeX installs missing ones itself).
+% ---------------------------------------------------------------------------
+
+% ---- Fonts: Charter for text, Helvetica for headings, txtt for code -------
+\usepackage[T1]{fontenc}
+\usepackage{charter}
+\usepackage[scaled=0.92]{helvet}
+\renewcommand{\ttdefault}{lmtt}
+\usepackage{microtype}
+
+% ---- Colours ---------------------------------------------------------------
+\usepackage{xcolor}
+\definecolor{gmInk}{HTML}{22313F}
+\definecolor{gmAccent}{HTML}{1F6F78}
+\definecolor{gmAccentLight}{HTML}{E8F2F3}
+\definecolor{gmCodeBg}{HTML}{F5F7F8}
+\definecolor{gmCodeRule}{HTML}{1F6F78}
+\definecolor{gmOutBg}{HTML}{FFFFFF}
+\definecolor{gmOutRule}{HTML}{C9D3D8}
+\definecolor{gmMuted}{HTML}{5F6B73}
+\definecolor{gmNote}{HTML}{1F6F78}
+\definecolor{gmTip}{HTML}{3A7D44}
+\definecolor{gmImportant}{HTML}{C0571B}
+\definecolor{gmWarn}{HTML}{A8322D}
+
+% ---- Page layout -----------------------------------------------------------
+\usepackage{geometry}
+\geometry{a4paper, top=25mm, bottom=25mm, left=25mm, right=25mm,
+          headheight=14pt, headsep=8mm}
+\setlength{\parskip}{0.55em}
+\setlength{\parindent}{0pt}
+\linespread{1.08}
+
+% ---- Headings --------------------------------------------------------------
+\usepackage{titlesec}
+\titleformat{\chapter}[display]
+  {\sffamily\color{gmInk}}
+  {\color{gmAccent}\fontsize{13}{15}\selectfont\bfseries\MakeUppercase{Chapter}~\thechapter}
+  {4pt}
+  {\fontsize{24}{28}\selectfont\bfseries}
+  [\vspace{2pt}{\color{gmAccent}\titlerule[1.2pt]}]
+\titlespacing*{\chapter}{0pt}{0pt}{22pt}
+\titleformat{\section}
+  {\sffamily\Large\bfseries\color{gmInk}}{\color{gmAccent}\thesection}{0.8em}{}
+\titleformat{\subsection}
+  {\sffamily\large\bfseries\color{gmInk}}{\color{gmAccent}\thesubsection}{0.8em}{}
+\titleformat{\subsubsection}
+  {\sffamily\normalsize\bfseries\color{gmInk}}{}{0em}{}
+\titlespacing*{\section}{0pt}{16pt}{6pt}
+\titlespacing*{\subsection}{0pt}{12pt}{4pt}
+\titlespacing*{\subsubsection}{0pt}{10pt}{2pt}
+
+% ---- Headers and footers ---------------------------------------------------
+\usepackage{fancyhdr}
+\pagestyle{fancy}
+\fancyhf{}
+\renewcommand{\chaptermark}[1]{\markboth{\thechapter\ \ #1}{}}
+\fancyhead[L]{\sffamily\footnotesize\color{gmMuted}BioContinuum User Manual}
+\fancyhead[R]{\sffamily\footnotesize\color{gmMuted}\leftmark}
+\fancyfoot[C]{\sffamily\footnotesize\color{gmMuted}\thepage}
+\renewcommand{\headrulewidth}{0.3pt}
+\renewcommand{\headrule}{{\color{gmOutRule}\hrule height\headrulewidth width\headwidth}}
+\fancypagestyle{plain}{\fancyhf{}\fancyfoot[C]{\sffamily\footnotesize\color{gmMuted}\thepage}
+  \renewcommand{\headrulewidth}{0pt}}
+
+% ---- Table of contents -----------------------------------------------------
+\usepackage{tocloft}
+\renewcommand{\cftchapfont}{\sffamily\bfseries\color{gmInk}}
+\renewcommand{\cftchappagefont}{\sffamily\bfseries\color{gmInk}}
+\renewcommand{\cftsecfont}{\sffamily}
+\renewcommand{\cftsecpagefont}{\sffamily}
+\renewcommand{\cftsubsecfont}{\sffamily\small}
+\renewcommand{\cftsubsecpagefont}{\sffamily\small}
+\setlength{\cftbeforechapskip}{8pt}
+\renewcommand{\cfttoctitlefont}{\sffamily\fontsize{24}{28}\selectfont\bfseries\color{gmInk}}
+\setcounter{tocdepth}{1}
+
+% ---- Links -----------------------------------------------------------------
+\usepackage{hyperref}
+\hypersetup{colorlinks=true, linkcolor=gmAccent, urlcolor=gmAccent,
+            citecolor=gmAccent, pdfauthor={Jorge Avaria-Llautureo},
+            pdftitle={BioContinuum User Manual},
+            pdfsubject={User manual with worked examples for the BioContinuum R package}}
+
+% ---- Code (source) and printed output --------------------------------------
+\usepackage{fvextra}
+\usepackage[most]{tcolorbox}
+% Source code, as highlighted by pandoc (Shaded/Highlighting)
+\RecustomVerbatimEnvironment{Highlighting}{Verbatim}{commandchars=\\\{\},
+  breaklines, breakanywhere, fontsize=\small}
+\renewenvironment{Shaded}{%
+  \begin{tcolorbox}[enhanced, breakable, colback=gmCodeBg, boxrule=0pt,
+    frame hidden, borderline west={2.2pt}{0pt}{gmCodeRule}, arc=0pt,
+    left=8pt, right=6pt, top=3pt, bottom=3pt, before skip=6pt, after skip=4pt]}
+  {\end{tcolorbox}}
+% Printed output (set by the knitr output hooks in R/manual_setup.R)
+\newtcolorbox{gmoutput}{enhanced, breakable, colback=gmOutBg, colframe=gmOutRule,
+  boxrule=0.5pt, arc=1.5pt, left=8pt, right=6pt, top=4pt, bottom=3pt,
+  before skip=2pt, after skip=8pt,
+  overlay unbroken and first={\node[anchor=north east, inner sep=2pt,
+    font=\sffamily\tiny\bfseries, text=gmMuted] at ([xshift=-4pt,yshift=-2pt]frame.north east) {OUTPUT};}}
+\newtcolorbox{gmwarning}{enhanced, breakable, colback=gmWarn!4, colframe=gmWarn!60,
+  boxrule=0.5pt, arc=1.5pt, left=8pt, right=6pt, top=4pt, bottom=3pt,
+  before skip=2pt, after skip=8pt,
+  overlay unbroken and first={\node[anchor=north east, inner sep=2pt,
+    font=\sffamily\tiny\bfseries, text=gmWarn] at ([xshift=-4pt,yshift=-2pt]frame.north east) {WARNING / ERROR};}}
+% A plain verbatim block for file contents and BayesTraits commands
+\newtcolorbox{gmfile}[1]{enhanced, breakable, colback=gmAccentLight, colframe=gmAccent!45,
+  boxrule=0.5pt, arc=1.5pt, left=8pt, right=6pt, top=4pt, bottom=3pt,
+  before skip=4pt, after skip=8pt,
+  overlay unbroken and first={\node[anchor=north east, inner sep=2pt,
+    font=\sffamily\tiny\bfseries, text=gmAccent] at ([xshift=-4pt,yshift=-2pt]frame.north east) {#1};}}
+
+% ---- Callout boxes (from ::: {.note} etc., see filters/callouts.lua) -------
+\newenvironment{gmnote}{\begin{tcolorbox}[enhanced, breakable, colback=gmNote!6,
+    frame hidden, borderline west={3pt}{0pt}{gmNote}, arc=0pt, left=10pt, right=8pt,
+    top=5pt, bottom=5pt, before skip=8pt, after skip=8pt, fontupper=\small]
+    {\sffamily\bfseries\color{gmNote}Note.}\ }{\end{tcolorbox}}
+\newenvironment{gmtip}{\begin{tcolorbox}[enhanced, breakable, colback=gmTip!6,
+    frame hidden, borderline west={3pt}{0pt}{gmTip}, arc=0pt, left=10pt, right=8pt,
+    top=5pt, bottom=5pt, before skip=8pt, after skip=8pt, fontupper=\small]
+    {\sffamily\bfseries\color{gmTip}Tip.}\ }{\end{tcolorbox}}
+\newenvironment{gmimportant}{\begin{tcolorbox}[enhanced, breakable, colback=gmImportant!6,
+    frame hidden, borderline west={3pt}{0pt}{gmImportant}, arc=0pt, left=10pt, right=8pt,
+    top=5pt, bottom=5pt, before skip=8pt, after skip=8pt, fontupper=\small]
+    {\sffamily\bfseries\color{gmImportant}Important.}\ }{\end{tcolorbox}}
+
+% ---- Tables ----------------------------------------------------------------
+\usepackage{booktabs}
+\usepackage{longtable}
+\usepackage{array}
+\renewcommand{\arraystretch}{1.25}
+\AtBeginEnvironment{longtable}{\small}
+
+% ---- Figures and captions --------------------------------------------------
+\usepackage{float}
+\floatplacement{figure}{H}
+\usepackage{caption}
+\captionsetup{font={small,sf}, labelfont={bf,color=gmAccent}, labelsep=period,
+              justification=raggedright, singlelinecheck=false, skip=6pt}
+
+% ---- Function reference entries --------------------------------------------
+\newcommand{\gmfun}[2]{%
+  \par\vspace{10pt}\needspace{8\baselineskip}%
+  {\color{gmAccent}\rule{\linewidth}{0.8pt}}\par\vspace{-2pt}%
+  {\sffamily\large\bfseries\color{gmInk}\texttt{#1}}\hfill
+  {\sffamily\small\color{gmMuted}#2}\par\vspace{2pt}}
+\usepackage{needspace}
+
+% ---- Lists -----------------------------------------------------------------
+\usepackage{enumitem}
+\setlist{itemsep=1pt, topsep=3pt, parsep=1pt}
+
+% Inline code
+\let\gmtextttorig\texttt
+\renewcommand{\texttt}[1]{\leavevmode{\color{gmInk!90}\gmtextttorig{#1}}}
+
+\usepackage{etoolbox}
+
+% Unicode characters used in the text
+\DeclareUnicodeCharacter{2212}{\textminus}
+\DeclareUnicodeCharacter{2264}{\ensuremath{\leq}}
+\DeclareUnicodeCharacter{2265}{\ensuremath{\geq}}

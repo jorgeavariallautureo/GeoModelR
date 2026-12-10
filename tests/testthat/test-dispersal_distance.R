@@ -116,7 +116,7 @@ test_that("frame = 'plate' with no failures gives no warning", {
 test_that(".reconstruct_points never errors and returns NA on failure", {
   local_mocked_bindings(reconstruct = function(...) stop("no connection"),
                         .package = "rgplates")
-  res <- GeoModelR:::.reconstruct_points(cbind(c(1, 2, 3), c(4, 5, 6)), age = 10,
+  res <- BioContinuum:::.reconstruct_points(cbind(c(1, 2, 3), c(4, 5, 6)), age = 10,
                                          model = "PALEOMAP")
   expect_true(all(is.na(res$xy)))
   expect_match(res$error, "no connection")

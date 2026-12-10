@@ -1,0 +1,82 @@
+# Quick start {#quick-start}
+
+This chapter shows a complete analysis as one script, so you can see how the
+pieces fit together. It is not run here; each step is run, with its output,
+in Chapters 5 to 8. Replace the file names with your own.
+
+**1. Clean the coordinates (Chapter \@ref(cleaning)).**
+
+```{r, eval = FALSE}
+library(BioContinuum)
+
+phy    <- ape::read.nexus("my_tree.nex")
+single <- read.table("Single_Coord_Data.txt", sep = "\t")
+dist   <- read.table("Distribution_Data.txt", sep = "\t")
+
+res <- clean_sister_geodata(phy, single, dist)   # stops if single coords overlap;
+                                                 # then add delete = c("taxon")
+write.table(res$clean_singledata, "Single_Coord_Data_clean.txt", sep = "\t",
+            row.names = FALSE, col.names = FALSE, quote = FALSE)
+write.table(res$clean_distdata, "Distribution_Data_clean.txt", sep = "\t",
+            row.names = FALSE, col.names = FALSE, quote = FALSE)
+ape::write.nexus(res$clean_tree, file = "tree_clean.nex")
+phy <- res$clean_tree
+```
+
+**2. Prepare the palaeomaps (Chapter \@ref(palaeomaps)).**
+
+```{r, eval = FALSE}
+root_age <- max(ape::node.depth.edgelength(phy))
+maps <- get_paleomaps(max_age = ceiling(root_age))   # coastlines, 1 Ma steps
+maps <- fill_missing_maps(maps)                       # retry any failed ages
+saveRDS(maps, "maps.rds")                             # reuse in later sessions
+
+paleomap_to_csv(age = maps$ages, maps = maps, resolution = 1, dir = "maps_csv")
+```
+
+**3. Optional: give one node its own map (Chapter \@ref(node-maps)).**
+
+```{r, eval = FALSE}
+maps <- restrict_node_map(maps, map = "my_node_map.gpkg", label = "ORIGIN",
+                          phy = phy, tips = c("Taxon_a", "Taxon_b"))
+```
+
+**4. Write the BuildMaps file, then run BayesTraits.**
+
+```{r, eval = FALSE}
+write_buildmaps_file(maps, bin_file = "Maps.bin", out_file = "BuildMaps.txt")
+# The maps reach ceiling(root_age), so every node is covered. If your oldest
+# map is younger than the root, add max_age = root_age.
+```
+
+In BayesTraits (outside R), from the folder that holds `maps_csv/`:
+
+```{=latex}
+\begin{gmfile}{BAYESTRAITS}
+\begin{Verbatim}[fontsize=\small]
+BuildMaps BuildMaps.txt
+LoadMaps Maps.bin
+\end{Verbatim}
+\end{gmfile}
+```
+
+**5. Read and explore the output (Chapter \@ref(output)).**
+
+```{r, eval = FALSE}
+geo <- read_geo_ancstates("my_run.AncStates.txt", phy = phy)
+
+node <- geo$nodes$node_name[geo$nodes$ape_node ==
+                              ape::getMRCA(phy, c("Taxon_a", "Taxon_b"))]
+plot_node(geo, node, maps = maps, show_density = TRUE)
+plot_clade(geo, tips = find_tips(geo, "^Genus_"), maps = maps)
+plot_timeinterval(geo, age_min = 30, age_max = 35, maps = maps)
+
+dd <- get_dispersal_distance(geo, phy, type = "branch")
+```
+
+::: {.important}
+Use the same tree everywhere: the cleaned tree goes into BayesTraits, into
+`restrict_node_map()`, and into `read_geo_ancstates()` afterwards. BioContinuum
+matches nodes by their exact set of descendant tips, and stops if the trees
+differ.
+:::

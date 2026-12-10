@@ -1,13 +1,12 @@
 # =============================================================================
-# GeoModelR - Palaeomap Preparation Functions
+# BioContinuum - Palaeomap Preparation Functions
 # Functions to build geographic input files for BayesTraits Geo model analysis.
 # Run these BEFORE your BayesTraits analysis.
 #
 # get_paleomaps()            Download palaeocoastlines from the GPlates Web Service
 # fill_missing_maps()        Re-download any GPlates ages that failed
 # load_raster_maps()         Register local raster maps (a time series, or one
-#                            present-day file such as ETOPO 2022)
-# fetch_etopo2022()          Download and cache the ETOPO 2022 present-day DEM
+#                            present-day file)
 # paleomap_to_csv()          Convert palaeomaps (GPlates or raster) to binary
 #                            1/0 CSV grids for BayesTraits BuildMaps
 # sf_to_csv()                Deprecated alias for paleomap_to_csv(source = "gplates")
@@ -56,9 +55,8 @@
 .normalize_mask_range <- function(mask_range) {
   if (is.null(mask_range))
     stop("'mask_range' must be supplied for raster maps, e.g. c(0, Inf) for ",
-         "land, c(-200, 0) for a continental-shelf band, or ",
-         "list(c(-200, 0), c(1000, Inf)) to combine several bands into one ",
-         "1/0 mask.")
+         "all values from 0 upwards, or list(c(0, 10), c(20, Inf)) to combine ",
+         "several value ranges into one 1/0 mask.")
   if (is.numeric(mask_range)) mask_range <- list(mask_range)
   ok <- is.list(mask_range) && length(mask_range) > 0 &&
         all(vapply(mask_range, function(r)
@@ -164,9 +162,8 @@
 }
 
 # Warn when any raster that will be written at native resolution is finer
-# than 0.5 degrees. Checks each file, so a fine present-day layer (e.g.
-# ETOPO 2022 via age0_override) is flagged even when the palaeo series is
-# coarse. Only file headers are read.
+# than 0.5 degrees. Checks each file, so a single fine map is flagged even
+# when the rest of the series is coarse. Only file headers are read.
 .warn_fine_resolution <- function(maps, ages) {
   rows <- maps$files[maps$files$age %in% ages, , drop = FALSE]
   fine <- character(0)
@@ -202,8 +199,8 @@
 #' For a single present-day map (for example a time-invariant restriction for
 #' a young clade), use \code{ages = 0}.
 #'
-#' For palaeomaps from local raster files (palaeo-elevation and bathymetry
-#' such as the Scotese PaleoDEMs, or any other gridded variable), use \code{load_raster_maps()} instead.
+#' For palaeomaps from local raster files of any gridded variable, use
+#' \code{load_raster_maps()} instead.
 #'
 #' @param geo     A \code{geo_ancstates} object. Used to determine
 #'                \code{max_age} automatically. Supply either \code{geo}
@@ -220,9 +217,9 @@
 #' @examples
 #' \dontrun{
 #' # Requires an internet connection (GPlates Web Service)
-#' tree_file <- system.file("extdata", "Median.trees", package = "GeoModelR")
+#' tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
 #' anc_file  <- system.file("extdata", "Primate.AncStates.txt",
-#'                          package = "GeoModelR")
+#'                          package = "BioContinuum")
 #'
 #' # From a tree (no BayesTraits output needed for data preparation)
 #' phy  <- ape::read.nexus(tree_file)
@@ -321,9 +318,7 @@ get_paleomaps <- function(geo     = NULL,
 #' \code{write_buildmaps_file()}. Unlike \code{get_paleomaps()}, which
 #' downloads coastline polygons from the GPlates Web Service, this function
 #' works with any continuous gridded variable in any format \code{terra} can
-#' read (NetCDF, GeoTIFF, etc.): palaeo-elevation and bathymetry (for example
-#' the Scotese PaleoDEMs), palaeotemperature, or any
-#' other raster that you want to turn into a 1/0 restriction with
+#' read (NetCDF, GeoTIFF, etc.), which you turn into a 1/0 restriction with
 #' \code{mask_range} in \code{paleomap_to_csv()}.
 #'
 #' There are two ways to register maps:
@@ -333,8 +328,7 @@ get_paleomaps <- function(geo     = NULL,
 #'         with \code{age_regex}, so no naming convention is assumed. Files are
 #'         always ordered from the present to the past.
 #'   \item \strong{One present-day map} (\code{file}): a single raster
-#'         registered as the 0 Ma map, for example ETOPO 2022 from
-#'         \code{fetch_etopo2022()}. Use this for a time-invariant restriction,
+#'         registered as the 0 Ma map. Use this for a time-invariant restriction,
 #'         e.g. a young clade or a within-species tree that evolved on a
 #'         practically unchanged Earth. Give \code{write_buildmaps_file()} a
 #'         \code{max_age} so that this one map covers every node.
@@ -350,10 +344,10 @@ get_paleomaps <- function(geo     = NULL,
 #'                   \code{file}.
 #' @param age_regex  Perl-compatible regular expression with one capture group
 #'                   around the numeric age in the file name. Examples:
-#'                   \code{"_([0-9]+)Ma\\\\.nc$"} for Scotese-style names such
-#'                   as \code{"Map07_PALEOMAP_6min_Early_Miocene_20Ma.nc"}, and
+#'                   \code{"_([0-9]+)Ma\\\\.nc$"} for names that end with the
+#'                   age, such as \code{"map_20Ma.nc"}, and
 #'                   \code{"^([0-9]+)_"} for names that start with the age,
-#'                   such as \code{"100_elevation.tif"}.
+#'                   such as \code{"100_map.tif"}.
 #' @param file       Path to one raster file to register as the present-day
 #'                   (0 Ma) map. Use instead of \code{dir} and
 #'                   \code{age_regex}.
@@ -365,56 +359,38 @@ get_paleomaps <- function(geo     = NULL,
 #'                   \code{NULL} for every file in \code{dir}.
 #' @param values_var Character or \code{NULL}. Name of the variable (NetCDF
 #'                   sub-dataset or layer) that holds the values, e.g.
-#'                   \code{"z"} (Scotese PaleoDEMs). Required when a file contains more than one
+#'                   \code{"value"}. Required when a file contains more than one
 #'                   variable. If \code{NULL} and a file has exactly one
 #'                   layer, that layer is used.
 #' @param ages       Numeric vector or \code{NULL}. Subset of ages to register
 #'                   from \code{dir} (e.g. a time span). \code{NULL} (default)
 #'                   registers every age found.
 #' @param label      Character or \code{NULL}. Short name for this map source
-#'                   (e.g. \code{"Scotese PaleoDEM"}), used only when printing.
+#'                   (e.g. \code{"My maps"}), used only when printing.
 #' @param check_crs  Logical. Stop if a raster is not in geographic lon/lat
 #'                   coordinates (default \code{TRUE}). Set \code{FALSE} only
 #'                   if you are certain the coordinates are lon/lat degrees
 #'                   despite a missing or unrecognised CRS.
-#' @param age0_override Character path, \code{list(path = , values_var = )},
-#'                   or \code{NULL} (default). Only with \code{dir}.
-#'                   Palaeo-elevation models are reconstructions even at
-#'                   0 Ma; an observational DEM such as ETOPO 2022 (see
-#'                   \code{fetch_etopo2022()}) is the real present day. When
-#'                   supplied, this raster replaces the series' own 0 Ma map
-#'                   (or is added as 0 Ma if the series has none). It must use
-#'                   the same sign convention as the series (positive = above
-#'                   present sea level), because the same \code{mask_range}
-#'                   is applied to it. It is usually much finer than the
-#'                   palaeo series, so always set \code{resolution} in
-#'                   \code{paleomap_to_csv()} when using it.
 #' @param verbose    Logical. Print a summary (default \code{TRUE}).
 #' @return A \code{geo_paleomaps} object with \code{type = "raster"}.
 #'
-#' @seealso \code{\link{paleomap_to_csv}()}, \code{\link{fetch_etopo2022}()},
+#' @seealso \code{\link{paleomap_to_csv}()},
 #'   \code{\link{write_buildmaps_file}()}
 #'
 #' @examples
 #' \dontrun{
 #' # The raster files are not part of the package: download them first.
 #'
-#' # Scotese PaleoDEMs, one file every 5 Ma, only 0-100 Ma
-#' scotese <- load_raster_maps(dir = "scotese_nc/",
-#'                             age_regex = "_([0-9]+)Ma\\.nc$",
-#'                             values_var = "z", ages = seq(0, 100, 5),
-#'                             label = "Scotese PaleoDEM")
-#'
-#' # The same, with the real present-day DEM (ETOPO 2022) replacing the
-#' # series' own 0 Ma map
-#' etopo    <- fetch_etopo2022()
-#' scotese2 <- load_raster_maps(dir = "scotese_nc/",
-#'                              age_regex = "_([0-9]+)Ma\\.nc$",
-#'                              values_var = "z", age0_override = etopo)
-#' scotese2$files     # check the age-0 row
+#' # A time series, one file every 5 Ma (names such as map_20Ma.nc),
+#' # only 0-100 Ma
+#' rmaps <- load_raster_maps(dir = "raster_nc/",
+#'                           age_regex = "_([0-9]+)Ma\\.nc$",
+#'                           values_var = "value", ages = seq(0, 100, 5),
+#'                           label = "My maps")
+#' rmaps$files
 #'
 #' # One present-day map only (time-invariant restriction)
-#' present <- load_raster_maps(file = etopo, label = "ETOPO 2022")
+#' present <- load_raster_maps(file = "present_map.nc")
 #' }
 #' @export
 load_raster_maps <- function(dir           = NULL,
@@ -426,7 +402,6 @@ load_raster_maps <- function(dir           = NULL,
                              ages          = NULL,
                              label         = NULL,
                              check_crs     = TRUE,
-                             age0_override = NULL,
                              verbose       = TRUE) {
 
   if (!requireNamespace("terra", quietly = TRUE))
@@ -447,9 +422,6 @@ load_raster_maps <- function(dir           = NULL,
       stop(sprintf("File not found: %s", file))
     if (!is.null(ages))
       stop("'ages' cannot be used with 'file': the file is registered as 0 Ma.")
-    if (!is.null(age0_override))
-      stop("'age0_override' cannot be used with 'file': 'file' is already ",
-           "the present-day map.")
     file_index <- data.frame(age = 0, path = file, stringsAsFactors = FALSE)
   } else {
     if (!dir.exists(dir))
@@ -495,33 +467,6 @@ load_raster_maps <- function(dir           = NULL,
                   "Set 'values_var' to the variable to use.")
   file_index$values_var <- first$var
 
-  if (!is.null(age0_override)) {
-    ov_path <- if (is.list(age0_override)) age0_override$path else age0_override
-    ov_var  <- if (is.list(age0_override)) age0_override$values_var else NULL
-    if (!is.character(ov_path) || length(ov_path) != 1 || !file.exists(ov_path))
-      stop("'age0_override' must be an existing file path, or ",
-           "list(path = , values_var = ).")
-    ov <- .probe(ov_path, ov_var,
-                 sprintf("age0_override '%s'", basename(ov_path)),
-                 "Supply age0_override = list(path = , values_var = ).")
-
-    if (0 %in% file_index$age) {
-      file_index$path[file_index$age == 0]       <- ov_path
-      file_index$values_var[file_index$age == 0] <- ov$var
-    } else {
-      file_index <- rbind(
-        data.frame(age = 0, path = ov_path, values_var = ov$var,
-                   stringsAsFactors = FALSE),
-        file_index)
-    }
-    rownames(file_index) <- NULL
-    if (verbose)
-      message(sprintf(paste0(
-        "[load_raster_maps] Age 0 Ma uses '%s' (variable '%s') instead of ",
-        "the series' own 0 Ma map. Set 'resolution' in paleomap_to_csv()."),
-        basename(ov_path), ov$var))
-  }
-
   if (verbose)
     message(sprintf(paste0(
       "[load_raster_maps] Registered %d map(s), %g-%g Ma%s.\n",
@@ -542,96 +487,6 @@ load_raster_maps <- function(dir           = NULL,
          failed     = numeric(0)),
     class = "geo_paleomaps"
   )
-}
-
-#' Download and cache the ETOPO 2022 present-day global relief model
-#'
-#' Downloads the ETOPO 2022 60 arc-second bedrock global relief model from
-#' NOAA's National Centers for Environmental Information (NCEI). It is one
-#' global NetCDF file of land elevation and ocean depth (positive values above
-#' present sea level, negative below), at about 1.85 km resolution at the
-#' equator. Use it as a present-day map in \code{load_raster_maps()}, either
-#' alone (\code{file = }) or in place of a palaeo series' own 0 Ma map
-#' (\code{age0_override = }).
-#'
-#' The file is large. It is cached at \code{dest} and reused on later calls
-#' unless \code{force = TRUE}. If a download fails, the partial file is
-#' deleted so it is not reused.
-#'
-#' ETOPO 2022 is released by NOAA NCEI under a CC0 public domain dedication.
-#' Please cite it when you use it (see References).
-#'
-#' @param dest    File path for the cached NetCDF. By default a folder for
-#'                this package in the user's cache directory
-#'                (\code{tools::R_user_dir()}).
-#' @param force   Logical. Download again even if \code{dest} exists
-#'                (default \code{FALSE}).
-#' @param timeout Numeric, seconds. Download time limit (default 1800, i.e.
-#'                30 minutes). R's own default of 60 seconds is too short for
-#'                this file. The setting is restored after the call.
-#' @return The local file path, invisibly. It can be passed directly to
-#'         \code{file} or \code{age0_override} in \code{load_raster_maps()}.
-#'
-#' @references
-#' MacFerrin, M., Amante, C., Carignan, K., Love, M., & Lim, E. (2025). The
-#' Earth Topography 2022 (ETOPO 2022) global DEM dataset. \emph{Earth System
-#' Science Data}, 17, 1835-1849. \doi{10.5194/essd-17-1835-2025}
-#'
-#' NOAA National Centers for Environmental Information (2022). ETOPO 2022
-#' 15 Arc-Second Global Relief Model. \doi{10.25921/fd45-gt74}. (NCEI's
-#' recommended dataset citation. This DOI record is titled for the 15
-#' arc-second version; the 30 and 60 arc-second files are listed in the same
-#' record.)
-#'
-#' @seealso \code{\link{load_raster_maps}()}
-#'
-#' @examples
-#' \dontrun{
-#' # Requires an internet connection (large download)
-#' etopo   <- fetch_etopo2022()
-#' present <- load_raster_maps(file = etopo, label = "ETOPO 2022")
-#' }
-#' @export
-fetch_etopo2022 <- function(dest    = file.path(
-                                        tools::R_user_dir(utils::packageName(),
-                                                          "cache"),
-                                        "ETOPO_2022_v1_60s_N90W180_bed.nc"),
-                            force   = FALSE,
-                            timeout = 1800) {
-  url <- paste0(
-    "https://www.ngdc.noaa.gov/thredds/fileServer/global/ETOPO2022/60s/",
-    "60s_bed_elev_netcdf/ETOPO_2022_v1_60s_N90W180_bed.nc")
-
-  if (!force && file.exists(dest)) {
-    message(sprintf("[fetch_etopo2022] Using cached file: %s", dest))
-    return(invisible(dest))
-  }
-  if (!dir.exists(dirname(dest))) dir.create(dirname(dest), recursive = TRUE)
-
-  old_timeout <- getOption("timeout")
-  options(timeout = max(timeout, old_timeout))
-  on.exit(options(timeout = old_timeout), add = TRUE)
-
-  message(sprintf(paste0(
-    "[fetch_etopo2022] Downloading ETOPO 2022 (60 arc-second bedrock, ",
-    "large file, timeout = %d s)..."), as.integer(timeout)))
-
-  status <- tryCatch(
-    utils::download.file(url, destfile = dest, mode = "wb", quiet = FALSE),
-    error = function(e) {
-      if (file.exists(dest)) file.remove(dest)   # never cache a partial file
-      stop(sprintf(paste0(
-        "ETOPO 2022 download failed (%s). If it timed out, try a larger ",
-        "'timeout'."), conditionMessage(e)), call. = FALSE)
-    })
-  if (!identical(as.integer(status), 0L)) {
-    if (file.exists(dest)) file.remove(dest)
-    stop(sprintf("ETOPO 2022 download failed (status %s).", status),
-         call. = FALSE)
-  }
-
-  message(sprintf("[fetch_etopo2022] Saved to: %s", dest))
-  invisible(dest)
 }
 
 #' Print method for geo_paleomaps
@@ -681,12 +536,11 @@ print.geo_paleomaps <- function(x, ...) {
 #'         \code{get_paleomaps()} or downloaded on the fly, are rasterised.
 #'         Cells inside a polygon become 1 (land), all others 0 (ocean).
 #'   \item \code{source = "raster"}: a continuous raster from
-#'         \code{load_raster_maps()} (palaeo-elevation and bathymetry, or any
-#'         other gridded variable) is thresholded with \code{mask_range}.
-#'         Cells whose value falls inside \code{mask_range} become 1, all
-#'         others 0. Because the source is a continuous surface,
-#'         \code{mask_range} can define land, ocean, a shoreline or shelf
-#'         band, a depth or elevation zone, etc. \code{invert} swaps 1 and 0.
+#'         \code{load_raster_maps()} (any gridded variable) is thresholded
+#'         with \code{mask_range}. Cells whose value falls inside
+#'         \code{mask_range} become 1, all others 0. Because the source is a
+#'         continuous surface, \code{mask_range} can be any range of values,
+#'         or several ranges combined. \code{invert} swaps 1 and 0.
 #'         Cells with no value (\code{NA}) always become 0, because
 #'         BayesTraits reads only 1 and 0.
 #' }
@@ -699,10 +553,9 @@ print.geo_paleomaps <- function(x, ...) {
 #' \code{resolution = 1} gives 1 x 1 degree cells: about 111 km at the
 #' equator, and narrower in longitude towards the poles. For raster sources
 #' the native resolution is used by default; a warning is given when any map
-#' to be written is finer than 0.5 degrees (e.g. the Scotese PaleoDEMs at
-#' 0.1 degrees, or ETOPO 2022 at 1 arc-minute, about 233 million cells),
-#' because the CSVs become very large. \code{resolution} applies to every
-#' age, including a present-day map from \code{age0_override}.
+#' to be written is finer than 0.5 degrees (a global map at 1 arc-minute
+#' has about 233 million cells), because the CSVs become very large.
+#' \code{resolution} applies to every age.
 #'
 #' Setting \code{resolution} finer than a coarse source (e.g.
 #' \code{resolution = 0.25} for a 1 degree source) interpolates the
@@ -764,19 +617,18 @@ print.geo_paleomaps <- function(x, ...) {
 #' paleomap_to_csv(age = maps$ages, maps = maps, dir = "maps_csv")
 #'
 #' # --- Local raster maps (files must be downloaded first) ---
-#' scotese <- load_raster_maps(dir = "scotese_nc/",
-#'                             age_regex = "_([0-9]+)Ma\\.nc$",
-#'                             values_var = "z",
-#'                             age0_override = fetch_etopo2022())
+#' rmaps <- load_raster_maps(dir = "raster_nc/",
+#'                           age_regex = "_([0-9]+)Ma\\.nc$",
+#'                           values_var = "value")
 #'
-#' # Check one age: land (elevation >= 0 m)
-#' df <- paleomap_to_csv(age = 100, maps = scotese, source = "raster",
+#' # Check one age: 1 for all values from 0 upwards
+#' df <- paleomap_to_csv(age = 100, maps = rmaps, source = "raster",
 #'                       mask_range = c(0, Inf), resolution = 1)
 #'
-#' # All ages: shelf band (-200 to 0 m), smoother boundary
-#' paleomap_to_csv(age = scotese$ages, maps = scotese, source = "raster",
-#'                 mask_range = c(-200, 0), resolution = 0.5,
-#'                 resample_method = "cubicspline", dir = "maps_csv_shelf")
+#' # All ages: 1 for values from 10 to 20, smoother boundary
+#' paleomap_to_csv(age = rmaps$ages, maps = rmaps, source = "raster",
+#'                 mask_range = c(10, 20), resolution = 0.5,
+#'                 resample_method = "cubicspline", dir = "maps_csv")
 #' }
 #' @export
 paleomap_to_csv <- function(age             = 0,
@@ -1016,8 +868,7 @@ sf_to_csv <- function(age        = 0,
 #'   \item GPlates maps (\code{get_paleomaps()}): the coastline polygon
 #'         vertex coordinates.
 #'   \item Raster maps (\code{load_raster_maps()}): the \code{mask_range}
-#'         boundary traced as a contour line (e.g. the shoreline, or the
-#'         edge of an elevation or depth band), at the raster's native
+#'         boundary traced as a contour line, at the raster's native
 #'         resolution, and its vertex coordinates.
 #' }
 #'
@@ -1041,16 +892,16 @@ sf_to_csv <- function(age        = 0,
 #' \dontrun{
 #' # Requires an internet connection (GPlates Web Service)
 #' geo  <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-#'                                        package = "GeoModelR"))
+#'                                        package = "BioContinuum"))
 #' maps <- get_paleomaps(geo)
 #' export_restriction_maps(maps, dir = tempdir())
 #' export_restriction_maps(maps, dir = tempdir(), ages = get_node_ages(geo))
 #'
-#' # Raster maps: traced shoreline (raster files must be downloaded first)
-#' scotese <- load_raster_maps(dir = "scotese_nc/",
-#'                             age_regex = "_([0-9]+)Ma\\.nc$",
-#'                             values_var = "z")
-#' export_restriction_maps(scotese, dir = tempdir(), mask_range = c(0, Inf))
+#' # Raster maps: traced edge of the mask_range (your own raster files)
+#' rmaps <- load_raster_maps(dir = "raster_nc/",
+#'                           age_regex = "_([0-9]+)Ma\\.nc$",
+#'                           values_var = "value")
+#' export_restriction_maps(rmaps, dir = tempdir(), mask_range = c(0, Inf))
 #' }
 #' @export
 export_restriction_maps <- function(maps,
@@ -1235,7 +1086,7 @@ export_restriction_maps <- function(maps,
 #' \dontrun{
 #' # Requires an internet connection (GPlates Web Service)
 #' phy  <- ape::read.nexus(system.file("extdata", "Median.trees",
-#'                                     package = "GeoModelR"))
+#'                                     package = "BioContinuum"))
 #' maps <- get_paleomaps(max_age = 76)
 #' paleomap_to_csv(age = maps$ages, maps = maps, dir = "maps_csv")
 #'
@@ -1436,7 +1287,7 @@ restrict_node_map <- function(maps,
 #'   \item \code{mask_MAX.csv} covers \code{[MAX-0.5, MAX+0.5)} Ma
 #' }
 #'
-#' Irregular spacing works the same way (e.g. Scotese maps every 5 Ma:
+#' Irregular spacing works the same way (e.g. maps every 5 Ma:
 #' \code{mask_5.csv} covers \code{[2.5, 7.5)} Ma).
 #'
 #' By default the last map ends 0.5 Ma after its age. Set \code{max_age}
@@ -1638,6 +1489,10 @@ write_buildmaps_file <- function(maps,
   }
   tab <- tab[order(tab$start), , drop = FALSE]
 
+  # Series ages actually written: maps younger than 'offset', or wholly
+  # replaced by node maps, are not in the file and are not counted
+  written <- available[sprintf("%s%g.csv", prefix, available) %in% tab$file]
+
   header    <- sprintf("%s\t%d\t%d", bin_file, as.integer(lon_boxes), as.integer(lat_boxes))
   map_lines <- sprintf("%s\t%s\t%s", tab$file, .fmt_time(tab$start),
                        .fmt_time(tab$end))
@@ -1647,8 +1502,12 @@ write_buildmaps_file <- function(maps,
   if (verbose) {
     message(sprintf("[write_buildmaps_file] Written: %s", normalizePath(out_file)))
     message(sprintf("  Binary output : %s", bin_file))
-    message(sprintf("  Ages included : %d  (%g - %g Ma), covering %s - %s Ma%s",
-                    n, min(available), max(available), .fmt_time(offset),
+    message(sprintf("  Ages included : %d%s, covering %s - %s Ma%s",
+                    length(written),
+                    if (length(written) > 0)
+                      sprintf("  (%g - %g Ma)", min(written), max(written))
+                    else "  (node maps only)",
+                    .fmt_time(offset),
                     .fmt_time(tree_end + offset),
                     if (offset > 0) sprintf(" (tree time 0 - %s)", .fmt_time(tree_end))
                     else ""))

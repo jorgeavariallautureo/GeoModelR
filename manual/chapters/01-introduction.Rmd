@@ -1,0 +1,140 @@
+# Introduction {#introduction}
+
+## What BioContinuum is for
+
+BioContinuum (formerly GeoModelR) is an R package for continuous
+biogeography and evolution. Everything it does is built on one foundation:
+the posterior distribution of ancestral locations inferred by the
+Geographical (Geo) model in BayesTraits v5 and later. The current version
+prepares the inputs of the Geo model, and reads, maps and measures its
+output.
+
+BayesTraits carries out the inference. BioContinuum prepares clean input
+data and palaeomaps before the analysis, and works with the inferred
+locations after it.
+
+## The Geo model in brief
+
+The Geo model infers the joint posterior distribution of the geographic
+location, a point of longitude and latitude, of every common ancestor in a
+phylogeny. It uses a time-calibrated tree and the continuous coordinates of
+extant and fossil species. It models species movement explicitly in
+spherical space, allows the speed of dispersal to vary among branches, and
+restricts ancestral locations with palaeomaps, so that each ancestor can
+only be placed where land (or sea) existed at its age. Because every
+ancestor is located in this detail, palaeoclimate can then be extracted from
+the posterior distribution of its locations.
+
+**Movement on a sphere.** Longitude and latitude cannot be modelled directly:
+longitude jumps from 180° to −180°, so two places that are close on the globe
+can be numerically far apart, and a model working on raw coordinates places
+ancestors on the wrong side of the Earth. The Geo model therefore converts
+every location to three-dimensional Cartesian coordinates (x, y, z) on a
+sphere with the Earth's mean radius of 6,371 km, and models change along
+each branch as Brownian motion in these coordinates. The expected change
+between an ancestor and its descendant is drawn from a normal distribution
+with a mean of zero and a variance equal to the scale parameter (the
+Brownian-motion rate of dispersal) multiplied by the length of the branch.
+In the MCMC, a new ancestral location is proposed at a given distance and a
+random bearing from the current one, and checked to lie on the surface of
+the sphere. The variable-rates model (Venditti et al. 2011) rescales single
+branches or whole clades, so lineages can disperse faster or slower than the
+background rate. When a species has several recorded locations, the model
+samples among them instead of reducing them to a single coordinate (O'Donovan
+et al. 2018; BayesTraits V5 manual).
+
+**Origin of the approach.** O'Donovan et al. (2018) introduced the spherical
+model to reconstruct the ancestral locations of dinosaurs. Their ancestral
+locations were not restricted by palaeomaps, which they used only to plot the
+results, and no palaeoclimate was involved. Restricting ancestral locations
+to land on palaeomaps through time, and extracting palaeoclimate from the
+posterior distribution of locations, were developed and applied for the
+first time by Avaria-Llautureo et al. (2025), showing that early primates
+dispersed through diverse climates. Restricting ancestral locations to the
+sea, together with palaeoclimate, was applied for the first time by
+Avaria-Llautureo et al. (2026), in seabirds (albatrosses, petrels,
+shearwaters and storm petrels). These two studies defined what the Geo model
+can do today, and BioContinuum follows their approach. The primate study is
+also the source of the example data used throughout this manual.
+
+A single node can also be given its own map, for example to test where a
+clade originated (Chapter \@ref(node-maps)).
+
+## The three workflows
+
+BioContinuum's functions fall into three groups, matching the stages of an
+analysis (Figure \@ref(fig:workflow)).
+
+```{r workflow, echo = FALSE, fig.height = 3.9, fig.cap = "The three BioContinuum workflows around a BayesTraits Geo model analysis. Functions in the grey boxes are covered in the chapters given at the bottom of each column."}
+boxes <- data.frame(
+  x     = c(1, 2, 3, 4),
+  title = c("1  Input data", "2  Palaeomaps", "BayesTraits", "3  Output"),
+  when  = c("before BayesTraits", "before BayesTraits", "Geo model", "after BayesTraits"),
+  funs  = c("clean_sister_geodata()",
+            paste("get_paleomaps()", "fill_missing_maps()", "load_raster_maps()",
+                  "paleomap_to_csv()", "restrict_node_map()",
+                  "export_restriction_maps()", "write_buildmaps_file()", sep = "\n"),
+            paste("BuildMaps", "LoadMaps", "Geo model MCMC", sep = "\n"),
+            paste("read_geo_ancstates()", "add_ape_nodes()", "plot_node()",
+                  "plot_timeinterval()", "plot_clade()", "get_dispersal_distance()",
+                  sep = "\n")),
+  chap  = c("Chapter 5", "Chapters 6 and 7", "outside R", "Chapter 8"),
+  fill  = c(gm_col[["accent"]], gm_col[["accent"]], "#5F6B73", gm_col[["accent"]])
+)
+ggplot(boxes) +
+  geom_rect(aes(xmin = x - 0.44, xmax = x + 0.44, ymin = 0.6, ymax = 4.2),
+            fill = gm_col[["light"]], colour = NA) +
+  geom_rect(aes(xmin = x - 0.44, xmax = x + 0.44, ymin = 4.2, ymax = 5, fill = fill),
+            colour = NA) +
+  scale_fill_identity() +
+  geom_text(aes(x, 4.72, label = title), colour = "white", fontface = "bold", size = 3.6) +
+  geom_text(aes(x, 4.43, label = when), colour = "white", size = 2.7) +
+  geom_text(aes(x, 2.45, label = funs), family = "mono", size = 2.65, lineheight = 1.05,
+            colour = gm_col[["ink"]]) +
+  geom_text(aes(x, 0.38, label = chap), size = 2.8, colour = "#5F6B73", fontface = "italic") +
+  annotate("segment", x = 1:3 + 0.46, xend = 2:4 - 0.46, y = 4.6, yend = 4.6,
+           arrow = arrow(length = unit(2, "mm"), type = "closed"),
+           colour = gm_col[["ink"]], linewidth = 0.4) +
+  scale_x_continuous(limits = c(0.5, 4.5), expand = c(0, 0)) +
+  scale_y_continuous(limits = c(0.2, 5.05), expand = c(0, 0)) +
+  theme_void()
+```
+
+| Stage | Purpose | Main functions |
+|:------|:--------|:---------------|
+| 1. Input data | Find sister taxa with overlapping coordinates and remove the overlapping points, which can otherwise compress branches to zero length. | `clean_sister_geodata()` |
+| 2. Palaeomaps | Download or load palaeomaps, turn them into the 1/0 restriction grids that BayesTraits reads, optionally give single nodes their own map, and write the BuildMaps file. | `get_paleomaps()`, `fill_missing_maps()`, `load_raster_maps()`, `paleomap_to_csv()`, `restrict_node_map()`, `export_restriction_maps()`, `write_buildmaps_file()` |
+| 3. Output | Read the AncStates output, plot posterior ancestral locations on palaeomaps and measure dispersal distances. | `read_geo_ancstates()`, `add_ape_nodes()`, `plot_node()`, `plot_timeinterval()`, `plot_clade()`, `get_dispersal_distance()` |
+
+A few utilities support all three: `find_tips()`, `get_node_ages()`,
+`list_cached_maps()` and `clear_map_cache()`.
+
+## About this manual
+
+This manual is written in R Markdown. Its source is in the `manual/` folder
+of the BioContinuum repository, and every chunk of code is run each time the
+manual is built. Every printed output and every figure is therefore produced
+by the code shown, with BioContinuum `r gm_version`, the example data that ships
+with the package, and palaeomaps downloaded from the GPlates Web Service
+(PALEOMAP model) at build time. Chapter \@ref(reference), the function
+reference, is generated from the package's own help pages, so it always
+matches the installed version.
+
+How to read it:
+
+- Code you can type into R is shown in grey boxes with a teal left edge.
+  Where it prints something, the output follows in a white box marked
+  OUTPUT, each line starting with `#>`. Warnings and errors are shown in a
+  red box.
+- Very long outputs are shortened, with `#> ...` marking the cut.
+- File paths in the output are shortened: the folder the examples ran in is
+  shown as `./`, and the R package library as `<R library>`.
+- Chapters 4 to 8 follow one analysis from start to finish and build on each
+  other: later examples use objects (such as `phy`, `maps` and `geo`)
+  created earlier. Chapter \@ref(quick-start) gives the whole workflow on two
+  pages.
+
+::: {.note}
+In R, `?function_name` opens the help page of any function, and
+`vignette("BioContinuum")` opens the package's own short walkthrough.
+:::

@@ -1,0 +1,304 @@
+# Workflow 3: exploring Geo model output {#output}
+
+## Reading the AncStates file
+
+`read_geo_ancstates()` parses the output file. Supplying the tree used in
+the analysis adds ape node numbers, which most later functions need:
+
+```{r}
+geo <- read_geo_ancstates(anc_file, phy = phy)
+geo
+```
+
+`summary()` gives a closer look at the three parts of the object:
+
+```{r}
+summary(geo)
+```
+
+## Structure of a `geo_ancstates` object
+
+| Slot | Contents |
+|:-----|:---------|
+| `$nodes` | One row per node: `node_name`, `branch_length`, `height` (age in Ma), `restriction_map` (the map the node was sampled on), `n_taxa`, `taxa` (a list of the tips below it) and, with a tree, `ape_node`. |
+| `$coords` | Tidy long format, one row per node and posterior sample: `node_name`, `ape_node`, `iteration`, `longitude`, `latitude`, `height`, `branch_length_scaled`. This is the table you will use most. |
+| `$mcmc` | The raw MCMC block in wide format: one row per sample, with `Itter`, `Lh` (log-likelihood), `Scale` and three columns per node. |
+| `$file`, `$n_nodes`, `$n_iterations` | The input path and the counts. |
+
+```{r}
+head(geo$coords[, c("node_name", "ape_node", "iteration",
+                    "longitude", "latitude", "height")])
+dim(geo$mcmc)
+```
+
+Node `Node-00000` is the root; its branch length is −1 because it has no
+parent branch.
+
+## BayesTraits node names and ape node numbers
+
+BayesTraits names nodes `Node-00000`, `Node-00001`, ...; `ape` numbers tips
+1 to `Ntip(phy)` and internal nodes from `Ntip(phy) + 1`. `add_ape_nodes()`
+links the two, either at read time (`phy = `) or afterwards. Tips are
+matched by name, internal nodes by their exact set of descendant tips.
+
+```{r}
+geo2 <- read_geo_ancstates(anc_file, verbose = FALSE)
+geo2 <- add_ape_nodes(geo2, phy)
+geo2$nodes[geo2$nodes$ape_node == 903, "node_name"]
+```
+
+Because the match is exact, a tree that differs from the one used in
+BayesTraits is detected rather than silently mismatched:
+
+```{r, error = TRUE}
+wrong <- ape::drop.tip(phy, "Homo_sapiens")
+add_ape_nodes(geo2, wrong)
+```
+
+## Helper functions
+
+`find_tips()` finds tip names with a regular expression (or a fixed string
+with `fixed = TRUE`). `get_node_ages()` lists the unique node ages, rounded
+to whole Ma, which is useful for choosing which palaeomaps to download.
+
+```{r}
+find_tips(geo, "^Homo")
+range(get_node_ages(geo))
+```
+
+## Summarising a node
+
+Everything in `$coords` is an ordinary data frame, so base R summaries work
+directly. The crown primate node again:
+
+```{r}
+crown_nm <- geo$nodes$node_name[geo$nodes$ape_node == crown_node]
+crown_nm
+
+s <- geo$coords[geo$coords$node_name == crown_nm, ]
+c(age_Ma     = unique(s$height),
+  median_lon = median(s$longitude),
+  median_lat = median(s$latitude))
+quantile(s$latitude, c(0.025, 0.5, 0.975))
+```
+
+In this excerpt of the posterior, which was run with the palaeomap series
+only (no node map), crown primates are placed in North America at about
+64 Ma, with a 95% interval for latitude of roughly
+`r sprintf("%.0f", quantile(s$latitude, 0.025))` to
+`r sprintf("%.0f", quantile(s$latitude, 0.975))` degrees north (in
+palaeocoordinates).
+
+## Plotting a single node
+
+`plot_node()` draws a node's posterior samples on the palaeomap of the
+node's age. It discards the first 10% of samples as burn-in by default
+(`burnin`), and also prints the tips below the node (shortened here):
+
+```{r plot-node, out.lines = c(3, 1), fig.width = 8, fig.height = 4.3, fig.cap = "Posterior locations of the crown primate node (64 Ma) on the 64 Ma PALEOMAP palaeomap, from plot\\_node()."}
+plot_node(geo, crown_nm, maps = maps)
+```
+
+`bbox = c(lon_min, lon_max, lat_min, lat_max)` zooms in,
+`show_density = TRUE` adds 50% and 95% highest posterior density contours
+(needs `ggdensity`), and `show_median = TRUE` marks the posterior median.
+`pt_col`, `pt_size` (default 1.5) and `pt_alpha` (default 0.4) style the
+points:
+
+```{r plot-node-zoom, results = "hide", fig.width = 8, fig.height = 4.6, fig.cap = "The same node, zoomed in, with HPD contours and the posterior median (diamond)."}
+plot_node(geo, crown_nm, maps = maps, bbox = c(-130, -40, 20, 75),
+          show_density = TRUE, show_median = TRUE)
+```
+
+The map can be drawn in other projections with `projection`. The default
+(`NULL`) is the flat longitude–latitude map used above. `"mollweide"` gives
+the Mollweide equal-area projection, in which areas keep their true
+proportions, and any projection that `sf::st_crs()` accepts also works, for
+example `"+proj=robin"` (Robinson) or `"+proj=eqearth"` (Equal Earth).
+`bbox` is still given in degrees. `plot_timeinterval()` and `plot_clade()`
+(below) have the same argument.
+
+```{r plot-node-mollweide, results = "hide", fig.width = 8, fig.height = 4.3, fig.cap = "The crown primate node on the 64 Ma palaeomap in the Mollweide projection, from plot\\_node(projection = \"mollweide\"). The white lines are every 30 degrees of latitude and longitude."}
+plot_node(geo, crown_nm, maps = maps, projection = "mollweide")
+```
+
+Supplying the tree adds a panel showing where the node sits in the
+phylogeny, over a geological timescale (needs `ggtree`, `patchwork` and
+`deeptime`). `tree_width` sets its relative width:
+
+```{r plot-node-tree, results = "hide", fig.height = 4.3, fig.width = 9, fig.cap = "plot\\_node() with the tree panel. The red dot marks the crown primate node."}
+plot_node(geo, crown_nm, phy = phy, maps = maps, tree_width = 0.4)
+```
+
+## Plotting all nodes in a time window
+
+`plot_timeinterval()` shows the posterior median of every node whose age
+falls between `age_min` and `age_max`. Nodes of different ages sat on
+different palaeomaps, so by default (`modern_coords = TRUE`) each
+node's coordinates are reconstructed to their present-day position and drawn
+on a modern map. This needs the GPlates Web Service.
+
+```{r plot-interval, fig.width = 8.5, fig.height = 4.2, fig.cap = "All nodes aged 50 to 56 Ma, reconstructed to their present-day positions."}
+plot_timeinterval(geo, age_min = 50, age_max = 56, maps = maps)
+```
+
+The warning comes from `ggplot2`. A posterior sample can fail to be
+reconstructed, for example when its point is not assigned to any plate.
+Each node is drawn at the median of the samples that were reconstructed;
+for 8 of these 149 nodes no sample could be reconstructed, so they have no
+position on the modern map and are left out of the plot.
+
+With `modern_coords = FALSE`, the raw palaeocoordinates are drawn on a
+single palaeomap (`map_age`, by default the middle of the window).
+`show_points = TRUE` adds all posterior samples, and `show_tips = FALSE`
+keeps only internal nodes:
+
+```{r plot-interval-palaeo, fig.width = 8.5, fig.height = 4.2, fig.cap = "Internal nodes aged 50 to 56 Ma in palaeocoordinates on the 53 Ma map, with all posterior samples."}
+plot_timeinterval(geo, age_min = 50, age_max = 56, maps = maps,
+                  modern_coords = FALSE, show_points = TRUE, show_tips = FALSE)
+```
+
+## Plotting a clade
+
+`plot_clade()` shows every node in the clade defined by a set of tips (their
+most recent common ancestor and everything below it). It takes the same
+display options as `plot_timeinterval()`, plus `label_nodes = TRUE` to label
+nodes by name.
+
+```{r plot-clade, fig.height = 5.2, fig.width = 7.6, out.width = "85%", fig.cap = "Lemurs (Lemur, Eulemur and Varecia), all on Madagascar, with posterior samples shown."}
+lemurs <- find_tips(geo, "^(Lemur|Eulemur|Varecia)_")
+length(lemurs)
+plot_clade(geo, tips = lemurs, maps = maps, bbox = c(40, 54, -27, -11),
+           show_points = TRUE)
+```
+
+```{r plot-clade-homo, fig.width = 8.5, fig.height = 4.2, fig.cap = "The genus Homo, with posterior samples: most nodes and tips are in Africa, some in Europe and Asia."}
+plot_clade(geo, tips = find_tips(geo, "^Homo"), maps = maps, show_points = TRUE)
+```
+
+All plotting functions return `ggplot2` objects (or a `patchwork` object
+with the tree panel), so you can add layers or themes, or save them with
+`ggplot2::ggsave()`.
+
+## Dispersal distances
+
+`get_dispersal_distance()` measures great-circle (Haversine) distances
+between ancestral locations for every posterior sample, so the result
+carries the full posterior uncertainty. It needs the same tree that was
+linked to `geo`.
+
+| `type` | One row per | Key columns | Default `nodes` |
+|:-------|:------------|:------------|:----------------|
+| `"branch"` | branch × sample | `distance_km`, `branch_time_myr`, `branch_length_scaled` | `"all"` (every branch); `"tips"` for terminal branches only |
+| `"path"` | node × sample | `path_distance_km` (cumulative from the root), `lineage_time_myr` | `"tips"` (root-to-tip); `"all"` for every node |
+| `"both"` | | A list with `$branch` and `$path` | As above |
+
+### Branch distances and dispersal rates
+
+Dividing `distance_km` by `branch_time_myr` gives a rate in km per million
+years. Dividing by `branch_length_scaled` instead gives a rate on the
+variable-rates scale.
+
+```{r}
+bd <- get_dispersal_distance(geo, phy, type = "branch", nodes = "tips")
+bd$rate_km_per_myr <- bd$distance_km / bd$branch_time_myr
+head(bd[, c("tip_label", "distance_km", "branch_time_myr", "rate_km_per_myr")])
+```
+
+Summarise across the posterior with any aggregate function, for example the
+posterior median rate per species:
+
+```{r rates, fig.height = 3.2, fig.cap = "Posterior median terminal-branch dispersal rate of each of the 894 species (log scale)."}
+rates <- aggregate(rate_km_per_myr ~ tip_label, data = bd, FUN = median)
+ggplot(rates, aes(rate_km_per_myr)) +
+  geom_histogram(bins = 40, fill = gm_col[["accent"]], colour = "white") +
+  scale_x_log10(labels = scales::label_comma()) +
+  labs(x = "Terminal-branch dispersal rate (km per Myr, log scale)",
+       y = "Number of species") +
+  theme_manual()
+```
+
+### Root-to-tip distances
+
+`type = "path"` adds up the branch distances from the root to each tip,
+giving the total distance travelled by each lineage. `lineage_time_myr` is
+the time from the root to the node:
+
+```{r path, fig.height = 3.4, fig.cap = "Posterior median root-to-tip distance of each lineage against the time since the root, with a linear fit."}
+pd <- get_dispersal_distance(geo, phy, type = "path")
+pd_med <- aggregate(cbind(path_distance_km, lineage_time_myr) ~ tip_label,
+                    data = pd, FUN = median)
+cor(pd_med$lineage_time_myr, pd_med$path_distance_km)
+
+ggplot(pd_med, aes(lineage_time_myr, path_distance_km / 1000)) +
+  geom_point(alpha = 0.45, size = 1, colour = gm_col[["ink"]]) +
+  geom_smooth(method = "lm", formula = y ~ x, colour = gm_col[["node"]],
+              fill = gm_col[["node"]], alpha = 0.15) +
+  labs(x = "Time since the root (Myr)", y = "Root-to-tip distance (1000 km)") +
+  theme_manual()
+```
+
+## Palaeo frame and plate frame
+
+By default (`frame = "palaeo"`), distances are measured between the
+palaeocoordinates as sampled, following O'Donovan et al. (2018) and
+Avaria-Llautureo et al. (2025). A lineage carried by a moving tectonic plate
+therefore accumulates distance from plate motion as well as from dispersal.
+
+With `frame = "plate"`, each node's samples are first reconstructed to their
+present-day position on their plate, which removes plate motion: a lineage
+that stays put on a drifting plate has zero distance. Each node uses the map
+of its age rounded to a whole Ma; nodes of age 0 are not reconstructed. This
+needs the GPlates Web Service.
+
+```{r plate-frame, cache = TRUE}
+bd_plate <- get_dispersal_distance(geo, phy, type = "branch", nodes = "tips",
+                                   frame = "plate")
+```
+
+```{r}
+rec <- attr(bd_plate, "reconstruction")
+head(rec)
+sum(rec$n_failed) / sum(rec$n_samples)   # share not reconstructed
+```
+
+Samples that cannot be reconstructed (for example points not assigned to any
+plate) are kept with `NA` coordinates and distances, not dropped. A warning
+gives the totals, and `attr(result, "reconstruction")` has the per-node
+counts. Use `na.rm = TRUE` in summaries, and check which nodes are
+affected.
+
+```{r frames, fig.height = 3.6, fig.width = 5, out.width = "70%", fig.cap = "Posterior median terminal-branch distance per species in the two frames. Points on the line have the same distance in both."}
+cmp <- merge(aggregate(distance_km ~ tip_label, bd, median),
+             aggregate(distance_km ~ tip_label, bd_plate, median),
+             by = "tip_label", suffixes = c("_palaeo", "_plate"))
+ggplot(cmp, aes(distance_km_palaeo, distance_km_plate)) +
+  geom_abline(colour = gm_col[["grey"]]) +
+  geom_point(alpha = 0.5, size = 1, colour = gm_col[["accent"]]) +
+  scale_x_continuous(labels = scales::label_comma()) +
+  scale_y_continuous(labels = scales::label_comma()) +
+  labs(x = "Palaeo frame (km)", y = "Plate frame (km)") +
+  theme_manual()
+```
+
+For most species the two frames give similar terminal-branch distances
+(the median absolute difference is
+`r sprintf("%.0f", median(abs(cmp$distance_km_palaeo - cmp$distance_km_plate), na.rm = TRUE))`
+km), but for some they differ by up to
+`r format(round(max(abs(cmp$distance_km_palaeo - cmp$distance_km_plate), na.rm = TRUE), -1), big.mark = ",")`
+km. Choose the frame
+that matches your question: total movement through palaeo-space, or
+dispersal relative to the plates.
+
+## The palaeomap cache
+
+Within an R session, downloaded maps and reconstructions are cached so
+repeated plots do not download them again. `list_cached_maps()` shows the
+cache keys and `clear_map_cache()` empties it (for example to force a fresh
+download):
+
+```{r}
+length(list_cached_maps())
+clear_map_cache()
+length(list_cached_maps())
+```

@@ -68,7 +68,7 @@ With maps every 1 Ma:
 \item \code{mask_MAX.csv} covers \code{[MAX-0.5, MAX+0.5)} Ma
 }
 
-Irregular spacing works the same way (e.g. Scotese maps every 5 Ma:
+Irregular spacing works the same way (e.g. maps every 5 Ma:
 \code{mask_5.csv} covers \code{[2.5, 7.5)} Ma).
 
 By default the last map ends 0.5 Ma after its age. Set \code{max_age}

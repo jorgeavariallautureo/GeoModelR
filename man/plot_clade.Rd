@@ -20,7 +20,8 @@ plot_clade(
   show_median = TRUE,
   med_size = 3,
   label_nodes = FALSE,
-  maps = NULL
+  maps = NULL,
+  projection = NULL
 )
 }
 \arguments{
@@ -59,6 +60,14 @@ Set FALSE to show only internal nodes.}
 \item{label_nodes}{Logical. Add node name labels (default FALSE).}
 
 \item{maps}{A geo_paleomaps object. Avoids GWS calls.}
+
+\item{projection}{Character or NULL. Map projection. NULL (default) =
+flat longitude-latitude map. Other projections can be
+used: \code{"mollweide"} for the Mollweide equal-area
+projection, or any projection that
+\code{sf::st_crs()} accepts, e.g. \code{"+proj=robin"}
+(Robinson) or \code{"+proj=eqearth"} (Equal Earth).
+\code{bbox} is still given in degrees.}
 }
 \value{
 A ggplot2 object.
@@ -70,7 +79,7 @@ Plot posterior node locations for all nodes within a clade
 \dontrun{
 # Requires an internet connection (GPlates Web Service)
 geo <- read_geo_ancstates(system.file("extdata", "Primate.AncStates.txt",
-                                      package = "GeoModelR"))
+                                      package = "BioContinuum"))
 lemurs <- find_tips(geo, "^(Lemur|Eulemur|Varecia)_")
 plot_clade(geo, tips = lemurs)
 

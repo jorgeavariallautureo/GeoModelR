@@ -1,0 +1,98 @@
+# The example data {#example-data}
+
+BioContinuum ships with two files from the primate analysis of
+Avaria-Llautureo et al. (2025), in the package's `extdata` folder:
+
+| File | Contents |
+|:-----|:---------|
+| `Median.trees` | A dated primate phylogeny in NEXUS format: 894 species, living and fossil, with branch lengths in millions of years. |
+| `Primate.AncStates.txt` | A short excerpt of BayesTraits Geo model output: 50 posterior samples of the longitude and latitude of all 1,783 nodes (894 tips and 889 internal nodes). |
+
+`system.file()` finds the files wherever the package is installed:
+
+```{r}
+anc_file  <- system.file("extdata", "Primate.AncStates.txt",
+                         package = "BioContinuum")
+tree_file <- system.file("extdata", "Median.trees", package = "BioContinuum")
+phy <- ape::read.nexus(tree_file)
+phy
+```
+
+Tip ages tell living and fossil species apart. A tip's age is its height
+above the most recent tip, which is how both `ape` and BayesTraits measure
+time on a tree:
+
+```{r}
+depth    <- ape::node.depth.edgelength(phy)
+heights  <- max(depth) - depth            # age (Ma) of every tip and node
+tip_age  <- heights[seq_len(ape::Ntip(phy))]
+root_age <- max(heights)
+round(root_age, 2)                        # age of the root (Ma)
+table(ifelse(tip_age < 1e-6, "living", "extinct"))
+```
+
+```{r, include = FALSE}
+crown_node <- ape::getMRCA(phy, c("Homo_sapiens", "Lemur_catta"))
+# The largest clade in which every tip is extinct (used in Chapter 7)
+inner      <- (ape::Ntip(phy) + 1):(ape::Ntip(phy) + ape::Nnode(phy))
+desc_tips  <- lapply(inner, function(n) ape::extract.clade(phy, n)$tip.label)
+all_ext    <- vapply(desc_tips, function(tt)
+                all(tip_age[match(tt, phy$tip.label)] >= 1e-6), logical(1))
+plesi_node <- inner[all_ext][which.max(lengths(desc_tips[all_ext]))]
+```
+
+```{r primate-tree, echo = FALSE, message = FALSE, fig.height = 6.2, fig.cap = sprintf("The example tree. Tips are coloured by whether the species is living (teal) or extinct (grey). The orange dot is the crown primate node (ape node %d), and the shaded clade the plesiadapiforms, an all-extinct group; both are used as examples in Chapter 7.", crown_node)}
+library(ggtree)
+tips <- data.frame(label = phy$tip.label,
+                   status = ifelse(tip_age < 1e-6, "Living", "Extinct"))
+p <- ggtree(phy, layout = "circular", linewidth = 0.15, colour = "#7D8A91") %<+% tips +
+  geom_hilight(node = plesi_node, fill = gm_col[["grey"]], alpha = 0.25, extend = 2) +
+  geom_tippoint(aes(colour = status), size = 0.45) +
+  geom_point2(aes(subset = node == crown_node), colour = gm_col[["node"]], size = 3) +
+  scale_colour_manual(values = c(Living = gm_col[["accent"]], Extinct = "#9AA5AB"),
+                      name = NULL) +
+  theme(legend.position = "bottom", legend.text = element_text(size = 9)) +
+  guides(colour = guide_legend(override.aes = list(size = 2.5)))
+p
+```
+
+50 posterior samples are enough to demonstrate every function, but far
+fewer than a real analysis would use. Real AncStates files typically hold
+thousands of samples.
+
+## The AncStates file format
+
+BayesTraits writes the Geo model's posterior to a tab-separated
+`*.AncStates.txt` file with two blocks:
+
+- a **node block**, starting with the line `Node Name`, with one line per
+  node giving its name (`Node-00000`, `Node-00001`, ...), branch length,
+  height (age), the restriction map it was sampled on, and the taxa below
+  it;
+- an **MCMC block**, starting with the line `Itter`, with one line per
+  posterior sample giving the likelihood, the scale parameter and, for every
+  node, its scaled branch length, longitude and latitude. The scale
+  parameter is the Brownian-motion rate of dispersal: the variance of the
+  normal distribution, with a mean of zero, from which changes in location
+  are drawn per unit of branch length (here, per million years). The larger
+  it is, the further lineages are expected to move in a given time. With the
+  variable-rates model it is the background rate, which the rate scalars
+  stretch or shrink on single branches or whole clades (BayesTraits V5
+  manual; O'Donovan et al. 2018).
+
+The first lines of the node block of the example file (with the list of
+taxa cut short):
+
+```{r, echo = FALSE, results = "asis"}
+x <- readLines(anc_file, n = 400)
+i <- grep("^Node Name", x)[1]
+x <- x[i:(i + 4)]
+x <- vapply(strsplit(x, "\t", fixed = TRUE), function(f) {
+  if (length(f) > 6) f <- c(f[1:6], "...")
+  paste(f, collapse = "  ")
+}, "")
+writeLines(x, file.path(tempdir(), "ancstates_head.txt"))
+show_file(file.path(tempdir(), "ancstates_head.txt"), label = "Primate.AncStates.txt")
+```
+
+`read_geo_ancstates()` (Chapter \@ref(output)) parses both blocks for you.
