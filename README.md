@@ -3,6 +3,7 @@
 <!-- badges: start -->
 [![R-CMD-check](https://github.com/avaria-llautureo/BioContinuum/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/avaria-llautureo/BioContinuum/actions/workflows/R-CMD-check.yaml)
 [![Lifecycle: experimental](https://img.shields.io/badge/lifecycle-experimental-orange.svg)](https://lifecycle.r-lib.org/articles/stages.html#experimental)
+[![DOI](https://zenodo.org/badge/github/1262036963.svg)](https://doi.org/10.5281/zenodo.25074002)
 <!-- badges: end -->
 
 > **Formerly GeoModelR.** This package was called GeoModelR up to version
@@ -179,8 +180,9 @@ bd_plate <- get_dispersal_distance(geo, phy, frame = "plate")  # plate motion re
 
 ## User manual
 
-A user manual with worked examples for every function is in the
-[`manual/`](manual/) folder, as R Markdown source. See
+A user manual with worked examples for every function:
+[download the PDF (version 0.4.0)](https://github.com/avaria-llautureo/BioContinuum/releases/download/v0.4.0/BioContinuum_manual_0.4.0.pdf).
+Its R Markdown source is in the [`manual/`](manual/) folder; see
 [`manual/README.md`](manual/README.md) for how to build the PDF.
 
 ## Example data
@@ -204,6 +206,10 @@ citation("BioContinuum")
 > & Venditti, C. (2025). The radiation and geographic expansion of primates
 > through diverse climates. *PNAS*, 122(32), e2423833122.
 > <https://doi.org/10.1073/pnas.2423833122>
+
+> Avaria-Llautureo, J. (2026). BioContinuum: Continuous Biogeography and
+> Evolution on a Changing Globe. R package. Zenodo.
+> <https://doi.org/10.5281/zenodo.25074002>
 
 ---
 

@@ -28,9 +28,10 @@ bibentry(
   author   = person("Jorge", "Avaria-Llautureo"),
   year     = "2026",
   note     = paste("R package version", meta$Version),
+  doi      = "10.5281/zenodo.25074002",
   url      = "https://github.com/avaria-llautureo/BioContinuum",
   textVersion = paste0(
     "Avaria-Llautureo, J. (2026). BioContinuum: Continuous Biogeography ",
     "and Evolution on a Changing Globe. R package version ",
-    meta$Version, ". https://github.com/avaria-llautureo/BioContinuum")
+    meta$Version, ". https://doi.org/10.5281/zenodo.25074002")
 )
